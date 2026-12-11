@@ -1191,11 +1191,20 @@
       }
 
       function currentServer() {
-        var playedL = Math.max(0, state.scoreLeft - state.handicapLeft);
-        var playedR = Math.max(0, state.scoreRight - state.handicapRight);
-        var total = playedL + playedR;
-        var deuce = state.scoreLeft >= state.targetPoints - 1 && state.scoreRight >= state.targetPoints - 1;
-        var turn = deuce ? (total % 2) : (Math.floor(total / 2) % 2);
+        var handiTotal = state.handicapLeft + state.handicapRight;
+        var startBlock = Math.floor(handiTotal / 2);
+        var totalScore = state.scoreLeft + state.scoreRight;
+        var deucePoint = state.targetPoints - 1;
+        var deuce = state.scoreLeft >= deucePoint && state.scoreRight >= deucePoint;
+        var rawTurn;
+        if (deuce) {
+          var deuceBaseTurn = deucePoint - startBlock;
+          var extraDeucePoints = totalScore - (2 * deucePoint);
+          rawTurn = deuceBaseTurn + extraDeucePoints;
+        } else {
+          rawTurn = Math.floor(totalScore / 2) - startBlock;
+        }
+        var turn = ((rawTurn % 2) + 2) % 2;
         return state.firstServer === 'left'
           ? (turn === 0 ? 'left' : 'right')
           : (turn === 0 ? 'right' : 'left');
