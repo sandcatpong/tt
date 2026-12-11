@@ -154,24 +154,24 @@
       z-index: 30;
     }
 
-    /* Locked 34px Headers Above All 3 Columns (0px layout shift) */
+    /* Locked 84px Headers Above Left/Right Cards for 3x Larger Serve Badges (0px layout shift) */
     .header-left {
       position: absolute;
-      top: 12px;
+      top: 10px;
       left: 1.8%;
       width: 34.6%;
-      height: 34px;
-      line-height: 34px;
+      height: 84px;
+      line-height: 84px;
       text-align: center;
       z-index: 20;
     }
 
     .header-center {
       position: absolute;
-      top: 12px;
-      left: 37.8%;
-      width: 24.4%;
-      height: 34px;
+      top: 30px;
+      left: 37.4%;
+      width: 25.2%;
+      height: 44px;
       z-index: 20;
       display: -webkit-flex;
       display: flex;
@@ -183,11 +183,11 @@
 
     .header-right {
       position: absolute;
-      top: 12px;
+      top: 10px;
       right: 1.8%;
       width: 34.6%;
-      height: 34px;
-      line-height: 34px;
+      height: 84px;
+      line-height: 84px;
       text-align: center;
       z-index: 20;
     }
@@ -195,7 +195,7 @@
     /* Left & Right Large Hanging Point Cards */
     .card-point-left {
       position: absolute;
-      top: 52px;
+      top: 102px;
       left: 1.8%;
       width: 34.6%;
       bottom: 14px;
@@ -204,7 +204,7 @@
 
     .card-point-right {
       position: absolute;
-      top: 52px;
+      top: 102px;
       right: 1.8%;
       width: 34.6%;
       bottom: 14px;
@@ -214,26 +214,26 @@
     /* Center Two Smaller Set Cards */
     .card-set-left {
       position: absolute;
-      top: 52px;
-      left: 37.8%;
-      width: 11.6%;
-      height: 49%;
+      top: 102px;
+      left: 37.4%;
+      width: 12.1%;
+      height: 48%;
       z-index: 15;
     }
 
     .card-set-right {
       position: absolute;
-      top: 52px;
-      right: 37.8%;
-      width: 11.6%;
-      height: 49%;
+      top: 102px;
+      right: 37.4%;
+      width: 12.1%;
+      height: 48%;
       z-index: 15;
     }
 
     /* Portrait Aspect Adjustment so Set Cards Stay Proportional */
     @media (orientation: portrait) {
       .card-set-left, .card-set-right {
-        height: 37%;
+        height: 35%;
       }
     }
 
@@ -324,7 +324,7 @@
     /* Classic 50%/50% Translate Centering: Works on EVERY iOS/iPadOS since iPad 1 */
     .numeral-center {
       position: absolute;
-      top: 52%;
+      top: 53%;
       left: 50%;
       -webkit-transform: translate(-50%, -50%);
       transform: translate(-50%, -50%);
@@ -334,24 +334,28 @@
       white-space: nowrap;
     }
 
+    .set-up-zone .numeral-center {
+      top: 52%;
+    }
+
     .numeral {
       font-family: "Impact", "Arial Black", "Helvetica Neue", Arial, sans-serif;
       font-weight: 900;
       color: #f8f8fa;
       line-height: 1;
-      letter-spacing: -0.03em;
+      letter-spacing: -0.035em;
     }
 
     .num-2digit {
       display: inline-block;
-      -webkit-transform: scaleX(0.84);
-      transform: scaleX(0.84);
+      -webkit-transform: scaleX(0.72);
+      transform: scaleX(0.72);
     }
 
     .num-1digit {
       display: inline-block;
-      -webkit-transform: scaleX(0.92);
-      transform: scaleX(0.92);
+      -webkit-transform: scaleX(0.90);
+      transform: scaleX(0.90);
     }
 
     .card-down-zone {
@@ -380,18 +384,21 @@
       font-size: 12px;
     }
 
-    /* Serve Badges & Header Controls */
+    /* 3x Larger Serve Badges & Header Controls */
     .serve-badge {
       -webkit-appearance: none;
       appearance: none;
       background-color: #9be000;
-      color: #0f1402;
-      border: 1px solid #9be000;
-      font-size: 13px;
+      color: #0b1100;
+      border: 3px solid #ecfccb;
+      box-shadow: 0 0 28px rgba(155, 224, 0, 0.58);
+      font-size: 39px;
       font-weight: 900;
-      height: 28px;
-      line-height: 26px;
-      padding: 0 14px;
+      height: 82px;
+      line-height: 76px;
+      width: 92%;
+      max-width: 440px;
+      padding: 0 24px;
       border-radius: 999px;
       display: inline-block;
       vertical-align: middle;
@@ -401,8 +408,9 @@
 
     .serve-badge-inactive {
       background-color: #23232a;
-      color: #a1a1aa;
+      color: #9ca3af;
       border-color: #3f3f4a;
+      box-shadow: none;
     }
 
     .mini-icon-btn {
@@ -413,7 +421,7 @@
       color: #e4e4e7;
       font-size: 12px;
       font-weight: 700;
-      height: 28px;
+      height: 32px;
       padding: 0 8px;
       border-radius: 6px;
       cursor: pointer;
@@ -429,7 +437,7 @@
       font-weight: 800;
       color: #9ca3af;
       white-space: nowrap;
-      padding: 3px 8px;
+      padding: 4px 7px;
       border-radius: 999px;
     }
 
@@ -625,8 +633,8 @@
     .animate-flip-down { -webkit-animation: flipDownAnim 0.21s ease-out; animation: flipDownAnim 0.21s ease-out; }
 
     .winner-highlight {
-      border: 3px solid #9be000 !important;
-      box-shadow: 0 0 36px rgba(155, 224, 0, 0.65) !important;
+      border-color: #9be000 !important;
+      box-shadow: inset 0 0 0 2px #9be000, 0 0 36px rgba(155, 224, 0, 0.65) !important;
     }
   </style>
 </head>
@@ -688,7 +696,7 @@
             <span id="hintLeft" class="card-hint" style="float:right;">터치 핸디 +1</span>
           </div>
           <div class="numeral-center">
-            <div id="scoreLeftVal" class="numeral" style="font-size:210px;"><span class="num-1digit">0</span></div>
+            <div id="scoreLeftVal" class="numeral" style="font-size:320px;"><span class="num-1digit">0</span></div>
           </div>
         </div>
         <div id="pointLeftDown" class="card-down-zone">▼ −1</div>
@@ -702,7 +710,7 @@
         <div class="punch-holes"><table class="punch-table"><tr id="holesSetLeft"></tr></table></div>
         <div id="setLeftUp" class="card-up-zone set-up-zone">
           <div class="numeral-center">
-            <div id="setLeftVal" class="numeral" style="font-size:110px;">0</div>
+            <div id="setLeftVal" class="numeral" style="font-size:165px;"><span class="num-1digit">0</span></div>
           </div>
         </div>
         <div id="setLeftDown" class="card-down-zone set-down-zone">−1</div>
@@ -716,7 +724,7 @@
         <div class="punch-holes"><table class="punch-table"><tr id="holesSetRight"></tr></table></div>
         <div id="setRightUp" class="card-up-zone set-up-zone">
           <div class="numeral-center">
-            <div id="setRightVal" class="numeral" style="font-size:110px;">0</div>
+            <div id="setRightVal" class="numeral" style="font-size:165px;"><span class="num-1digit">0</span></div>
           </div>
         </div>
         <div id="setRightDown" class="card-down-zone set-down-zone">−1</div>
@@ -777,7 +785,7 @@
             <span id="handiRightBadge" class="handi-badge invisible" style="float:right;">핸디 +0</span>
           </div>
           <div class="numeral-center">
-            <div id="scoreRightVal" class="numeral" style="font-size:210px;"><span class="num-1digit">0</span></div>
+            <div id="scoreRightVal" class="numeral" style="font-size:320px;"><span class="num-1digit">0</span></div>
           </div>
         </div>
         <div id="pointRightDown" class="card-down-zone">▼ −1</div>
@@ -910,19 +918,25 @@
         }
       }
 
-      // Dynamic Pixel Font-Size Calculator: Guarantees zero numeral clipping in Landscape & Portrait
+      // Dynamic Pixel Font-Size Calculator: +50% larger point & set numerals + 3x serve badge fit across Landscape & Portrait
       function fitNumerals() {
         var pZone = document.getElementById('pointLeftUp');
         var sZone = document.getElementById('setLeftUp');
         if (pZone && pZone.clientWidth > 0 && pZone.clientHeight > 0) {
-          var pSize = Math.floor(Math.min(pZone.clientHeight * 0.56, pZone.clientWidth * 0.64));
-          pSize = Math.max(80, Math.min(300, pSize));
+          var pSize = Math.floor(Math.min(pZone.clientHeight * 0.78, pZone.clientWidth * 0.96));
+          pSize = Math.max(110, Math.min(460, pSize));
           document.getElementById('scoreLeftVal').style.fontSize = pSize + 'px';
           document.getElementById('scoreRightVal').style.fontSize = pSize + 'px';
+
+          var bSize = Math.max(24, Math.min(40, Math.floor(pZone.clientWidth * 0.086)));
+          var sL = document.getElementById('serveLeftBadge');
+          var sR = document.getElementById('serveRightBadge');
+          if (sL) sL.style.fontSize = bSize + 'px';
+          if (sR) sR.style.fontSize = bSize + 'px';
         }
         if (sZone && sZone.clientWidth > 0 && sZone.clientHeight > 0) {
-          var sSize = Math.floor(Math.min(sZone.clientHeight * 0.54, sZone.clientWidth * 0.72));
-          sSize = Math.max(46, Math.min(155, sSize));
+          var sSize = Math.floor(Math.min(sZone.clientHeight * 0.72, sZone.clientWidth * 1.05));
+          sSize = Math.max(68, Math.min(235, sSize));
           document.getElementById('setLeftVal').style.fontSize = sSize + 'px';
           document.getElementById('setRightVal').style.fontSize = sSize + 'px';
         }
@@ -1378,8 +1392,8 @@
       function render() {
         document.getElementById('scoreLeftVal').innerHTML = renderNumeral(state.scoreLeft);
         document.getElementById('scoreRightVal').innerHTML = renderNumeral(state.scoreRight);
-        document.getElementById('setLeftVal').textContent = state.setsLeft;
-        document.getElementById('setRightVal').textContent = state.setsRight;
+        document.getElementById('setLeftVal').innerHTML = renderNumeral(state.setsLeft);
+        document.getElementById('setRightVal').innerHTML = renderNumeral(state.setsRight);
 
         var hl = document.getElementById('handiLeftBadge');
         var hr = document.getElementById('handiRightBadge');
