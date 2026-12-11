@@ -169,17 +169,36 @@
 
     .header-center {
       position: absolute;
-      top: 30px;
-      left: 37.4%;
-      width: 25.2%;
-      height: 44px;
+      top: 10px;
+      left: 37.2%;
+      width: 25.6%;
+      height: 84px;
       z-index: 20;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+    }
+
+    .header-center-top {
+      width: 100%;
       display: -webkit-flex;
       display: flex;
       -webkit-align-items: center;
       align-items: center;
       -webkit-justify-content: space-between;
       justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .header-center-bottom {
+      width: 100%;
+      text-align: center;
+      line-height: 1;
     }
 
     .header-right {
@@ -417,14 +436,14 @@
     .mini-icon-btn {
       -webkit-appearance: none;
       appearance: none;
-      border: 1px solid #383842;
-      background-color: #25252d;
-      color: #e4e4e7;
-      font-size: 12px;
-      font-weight: 700;
-      height: 32px;
-      padding: 0 8px;
-      border-radius: 6px;
+      border: 1px solid #3c3c48;
+      background-color: #25252e;
+      color: #f4f4f5;
+      font-size: 13px;
+      font-weight: 800;
+      height: 38px;
+      padding: 0 11px;
+      border-radius: 8px;
       cursor: pointer;
       display: -webkit-inline-flex;
       display: inline-flex;
@@ -433,12 +452,29 @@
       white-space: nowrap;
     }
 
+    .mini-icon-btn:active {
+      background-color: #353542;
+    }
+
+    .mini-reset-btn {
+      background-color: #2b161c;
+      border: 1.5px solid #e11d48;
+      color: #fda4af;
+      font-weight: 900;
+      padding: 0 13px;
+    }
+
+    .mini-reset-btn:active {
+      background-color: #4c1d29;
+    }
+
     .rule-caption {
-      font-size: 11px;
+      display: inline-block;
+      font-size: 12px;
       font-weight: 800;
-      color: #9ca3af;
+      color: #a1a1aa;
       white-space: nowrap;
-      padding: 4px 7px;
+      padding: 4px 10px;
       border-radius: 999px;
     }
 
@@ -671,13 +707,18 @@
       </div>
 
       <div class="header-center">
-        <button id="undoQuickBtn" type="button" class="mini-icon-btn">↩ 취소</button>
-        <span id="ruleCaption" class="rule-caption">SETS (11점)</span>
-        <div>
-          <button id="fullscreenBtn" type="button" class="mini-icon-btn" style="margin-right:3px;">⛶</button>
-          <button id="menuOpenBtn" type="button" class="mini-icon-btn">
-            <span id="syncDot" class="dot dot-gray"></span><span>⚙️</span>
-          </button>
+        <div class="header-center-top">
+          <button id="undoQuickBtn" type="button" class="mini-icon-btn">↩ 취소</button>
+          <button id="resetQuickBtn" type="button" class="mini-icon-btn mini-reset-btn">⟳ 초기화</button>
+          <div>
+            <button id="fullscreenBtn" type="button" class="mini-icon-btn" style="margin-right:3px;padding:0 9px;">⛶</button>
+            <button id="menuOpenBtn" type="button" class="mini-icon-btn" style="padding:0 10px;">
+              <span id="syncDot" class="dot dot-gray"></span><span>⚙️</span>
+            </button>
+          </div>
+        </div>
+        <div class="header-center-bottom">
+          <span id="ruleCaption" class="rule-caption">SETS (11점)</span>
         </div>
       </div>
 
@@ -1581,7 +1622,7 @@
         if (voiceOn) speakScore('음성 심판 활성화');
       });
 
-      document.getElementById('resetBtn').addEventListener('click', function () {
+      function resetMatch() {
         unlockAudio();
         saveHistory();
         state.scoreLeft = 0;
@@ -1594,9 +1635,17 @@
         state.setWinner = null;
         state.isHandicapSetup = true;
         controlsModal.classList.add('hidden');
+        animateFlip('cardPointLeft', false);
+        animateFlip('cardPointRight', false);
+        animateFlip('cardSetLeft', false);
+        animateFlip('cardSetRight', false);
         playFlip(false);
         render();
-      });
+      }
+
+      document.getElementById('resetBtn').addEventListener('click', resetMatch);
+      var resetQuickEl = document.getElementById('resetQuickBtn');
+      if (resetQuickEl) resetQuickEl.addEventListener('click', resetMatch);
 
       document.getElementById('nextSetSwapBtn').addEventListener('click', function () { beginNextSet(true); });
       document.getElementById('nextSetKeepBtn').addEventListener('click', function () { beginNextSet(false); });
@@ -1655,7 +1704,8 @@
           { label: '우측 +1', color: '#38bdf8', url: u + '/' + topic + '/publish?message=RIGHT_PLUS' },
           { label: '좌측 −1', color: '#fcd34d', url: u + '/' + topic + '/publish?message=LEFT_MINUS' },
           { label: '우측 −1', color: '#fcd34d', url: u + '/' + topic + '/publish?message=RIGHT_MINUS' },
-          { label: '서브 교대', color: '#c4b5fd', url: u + '/' + topic + '/publish?message=SERVE_TOGGLE' }
+          { label: '서브 교대', color: '#c4b5fd', url: u + '/' + topic + '/publish?message=SERVE_TOGGLE' },
+          { label: '전체 초기화', color: '#fda4af', url: u + '/' + topic + '/publish?message=RESET' }
         ];
         box.innerHTML = rows.map(function (it) {
           return '<div style="overflow:hidden;padding:4px 0;border-bottom:1px solid #262732;">' +
@@ -1686,6 +1736,7 @@
       function runActionString(actRaw, autoStart) {
         var act = String(actRaw || '').trim().toUpperCase();
         if (!act) return;
+        if (act === 'RESET') { resetMatch(); return; }
         if (act === 'SERVE_LEFT') { selectServer('left', false); return; }
         if (act === 'SERVE_RIGHT') { selectServer('right', false); return; }
         if (act === 'SERVE_TOGGLE') { selectServer(currentServer() === 'left' ? 'right' : 'left', false); return; }
