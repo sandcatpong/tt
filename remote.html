@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>andro 무선 리모컨 &amp; 워치 설정 도우미</title>
+  <style>
+    :root {
+      --lime: #9be000;
+      --bg: #0f1014;
+      --card: #1a1b22;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: #f4f4f6;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      padding: 16px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .brand {
+      background: var(--lime);
+      color: #0f1402;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .room-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .room-box label { font-size: 12px; font-weight: 700; color: #a1a1aa; white-space: nowrap; }
+    .room-box input {
+      flex: 1;
+      background: #090a0d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #fff;
+      font-weight: 800;
+      font-family: monospace;
+      font-size: 14px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .rbtn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: #fff;
+      border-radius: 16px;
+      padding: 20px 10px;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .rbtn:active { transform: scale(0.96); }
+    .rbtn-left { border-color: rgba(155, 224, 0, 0.5); color: #bef264; font-size: 22px; padding: 28px 10px; }
+    .rbtn-right { border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; font-size: 22px; padding: 28px 10px; }
+    .rbtn-sub { font-size: 14px; padding: 13px 8px; font-weight: 800; }
+    .status {
+      text-align: center;
+      font-size: 13px;
+      color: #a1a1aa;
+      margin-bottom: 16px;
+      min-height: 20px;
+    }
+    .url-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .url-panel h2 { font-size: 14px; color: #bef264; margin-bottom: 8px; }
+    .url-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+    }
+    .url-row:last-child { border-bottom: none; }
+    .url-text { font-family: monospace; word-break: break-all; color: #e4e4e7; }
+    .copy-btn {
+      flex-shrink: 0;
+      background: var(--lime);
+      color: #101404;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="brand">andro</span>
+      <strong style="font-size:15px;">갤럭시 S24 리모컨 &amp; 워치 URL</strong>
+    </div>
+  </div>
+
+  <div class="room-box">
+    <label for="roomInput">방 코드</label>
+    <input id="roomInput" type="text" value="andro-8426" />
+  </div>
+
+  <div class="grid-2">
+    <button type="button" class="rbtn rbtn-left" onclick="sendCmd('LEFT_PLUS', '좌측 +1 전송 완료')">좌측 +1</button>
+    <button type="button" class="rbtn rbtn-right" onclick="sendCmd('RIGHT_PLUS', '우측 +1 전송 완료')">우측 +1</button>
+  </div>
+
+  <div class="grid-3">
+    <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('LEFT_MINUS', '좌측 −1 전송 완료')">좌측 −1</button>
+    <button type="button" class="rbtn rbtn-sub" style="color:#bef264;" onclick="sendCmd('SERVE_TOGGLE', '서브 교대 전송 완료')">🏓 서브</button>
+    <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('RIGHT_MINUS', '우측 −1 전송 완료')">우측 −1</button>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:12px;">
+    <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('UNDO', '직전 취소 전송 완료')">↩ 직전 취소</button>
+    <button type="button" class="rbtn rbtn-sub" style="background:#9be000;color:#101404;" onclick="sendCmd('NEXT_SET_SWAP', '다음 세트 교대 전송 완료')">다음 세트 (교대)</button>
+  </div>
+
+  <div id="statusLog" class="status">버튼을 누르면 아이패드 점수판이 즉시 움직입니다</div>
+
+  <div class="url-panel">
+    <h2>⌚ 액티브 맥스 워치 앱 등록용 URL 원터치 복사</h2>
+    <div id="urlList"></div>
+  </div>
+
+  <script>
+    function topicOf(room) {
+      return 'andro_tt_' + String(room || 'andro-8426').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+    }
+
+    function sendCmd(action, msg) {
+      var room = document.getElementById('roomInput').value;
+      var url = 'https://ntfy.sh/' + topicOf(room) + '/publish?message=' + encodeURIComponent(action);
+      document.getElementById('statusLog').textContent = '전송 중...';
+      fetch(url, { method: 'GET' })
+        .then(function () {
+          document.getElementById('statusLog').textContent = '✓ ' + msg + ' (' + room + ')';
+        })
+        .catch(function () {
+          document.getElementById('statusLog').textContent = '네트워크 연결을 확인해 주세요';
+        });
+    }
+
+    function copyText(btn, text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          var prev = btn.textContent;
+          btn.textContent = '✓ 복사됨';
+          setTimeout(function () { btn.textContent = prev; }, 1200);
+        });
+      }
+    }
+
+    function renderUrls() {
+      var room = document.getElementById('roomInput').value;
+      var base = 'https://ntfy.sh/' + topicOf(room) + '/publish?message=';
+      var items = [
+        ['좌측 +1', base + 'LEFT_PLUS'],
+        ['우측 +1', base + 'RIGHT_PLUS'],
+        ['좌측 −1', base + 'LEFT_MINUS'],
+        ['우측 −1', base + 'RIGHT_MINUS'],
+        ['서브 교대', base + 'SERVE_TOGGLE'],
+        ['직전 취소', base + 'UNDO']
+      ];
+      document.getElementById('urlList').innerHTML = items.map(function (it) {
+        return '<div class="url-row">' +
+          '<div class="url-text"><strong>' + it[0] + ':</strong><br/>' + it[1] + '</div>' +
+          '<button type="button" class="copy-btn" onclick="copyText(this,\'' + it[1] + '\')">복사</button>' +
+          '</div>';
+      }).join('');
+    }
+
+    document.getElementById('roomInput').addEventListener('input', renderUrls);
+    renderUrls();
+  </script>
+</body>
+</html>
