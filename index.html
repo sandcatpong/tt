@@ -1607,7 +1607,9 @@
         playFanfare(false);
       });
 
-      // Dual-Engine Wireless Sync (SSE + Automatic XHR Poll Fallback)
+      // Triple-Engine Low-Latency Wireless Sync (Primary WebSocket + SSE + XHR Fallback)
+      var ws = null;
+      var wsReconnectTimer = null;
       var es = null;
       var pollTimer = null;
       var seenIds = {};
@@ -1724,10 +1726,34 @@
       }
 
       function disconnectSync() {
+        if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
+        if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
         if (es) { try { es.close(); } catch (e) {} es = null; }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         document.getElementById('syncDot').className = 'dot dot-gray';
         document.getElementById('syncStatusText').textContent = '연결 해제됨';
+      }
+
+      function openSseFallback(base, topic) {
+        if (es) return;
+        if (window.EventSource) {
+          try {
+            es = new EventSource(base + '/' + topic + '/sse');
+            es.onmessage = function (ev) {
+              try { handleNtfyEvent(JSON.parse(ev.data)); } catch (e) {}
+            };
+            es.onopen = function () {
+              if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+              document.getElementById('syncDot').className = 'dot dot-lime';
+              document.getElementById('syncStatusText').textContent = '🟢 실시간 연동됨 (' + syncRoom + ')';
+            };
+            es.onerror = function () {
+              if (!ws && !pollTimer) startXhrPolling(base, topic);
+            };
+            return;
+          } catch (e) {}
+        }
+        if (!pollTimer) startXhrPolling(base, topic);
       }
 
       function connectSync(url, room) {
@@ -1741,36 +1767,54 @@
         pollSinceSec = Math.floor(Date.now() / 1000);
 
         var topic = makeNtfyTopic(syncRoom);
-        document.getElementById('syncStatusText').textContent = '실시간 채널 연결 중...';
+        document.getElementById('syncStatusText').textContent = '초저지연 실시간 채널 연결 중...';
 
-        var sseConnected = false;
-        if (window.EventSource) {
+        var liveConnected = false;
+
+        function openWebSocket() {
+          if (safeGet('andro_sync_disabled', '0') === '1') return;
+          if (!window.WebSocket) { openSseFallback(base, topic); return; }
           try {
-            es = new EventSource(base + '/' + topic + '/sse');
-            es.onmessage = function (ev) {
-              try { handleNtfyEvent(JSON.parse(ev.data)); } catch (e) {}
-            };
-            es.onopen = function () {
-              sseConnected = true;
+            var wsBase = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+            ws = new WebSocket(wsBase + '/' + topic + '/ws');
+            ws.onopen = function () {
+              liveConnected = true;
               if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+              if (es) { try { es.close(); } catch (e) {} es = null; }
               document.getElementById('syncDot').className = 'dot dot-lime';
-              document.getElementById('syncStatusText').textContent = '🟢 실시간 연동됨 (' + syncRoom + ')';
+              document.getElementById('syncStatusText').textContent = '🟢 초저지연 실시간 연동됨 (' + syncRoom + ')';
             };
-            es.onerror = function () {
-              if (!pollTimer) startXhrPolling(base, topic);
+            ws.onmessage = function (ev) {
+              if (!ev || !ev.data) return;
+              var lines = String(ev.data).split('\n');
+              for (var i = 0; i < lines.length; i++) {
+                var ln = lines[i].trim();
+                if (!ln) continue;
+                try { handleNtfyEvent(JSON.parse(ln)); } catch (e) {}
+              }
+            };
+            ws.onerror = function () {
+              if (!liveConnected) openSseFallback(base, topic);
+            };
+            ws.onclose = function () {
+              ws = null;
+              if (safeGet('andro_sync_disabled', '0') === '1') return;
+              openSseFallback(base, topic);
+              if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
+              wsReconnectTimer = setTimeout(openWebSocket, 1500);
             };
           } catch (e) {
-            startXhrPolling(base, topic);
+            openSseFallback(base, topic);
           }
-        } else {
-          startXhrPolling(base, topic);
         }
 
+        openWebSocket();
+
         setTimeout(function () {
-          if (!sseConnected && !pollTimer && safeGet('andro_sync_disabled', '0') !== '1') {
-            startXhrPolling(base, topic);
+          if (!liveConnected && !es && !pollTimer && safeGet('andro_sync_disabled', '0') !== '1') {
+            openSseFallback(base, topic);
           }
-        }, 3000);
+        }, 2200);
       }
 
       document.getElementById('syncSaveConnectBtn').addEventListener('click', function () {
