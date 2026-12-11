@@ -135,9 +135,10 @@
     <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('RIGHT_MINUS', '우측 −1 전송 완료')">우측 −1</button>
   </div>
 
-  <div class="grid-2" style="margin-bottom:12px;">
+  <div class="grid-3" style="margin-bottom:12px;">
     <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('UNDO', '직전 취소 전송 완료')">↩ 직전 취소</button>
-    <button type="button" class="rbtn rbtn-sub" style="background:#9be000;color:#101404;" onclick="sendCmd('NEXT_SET_SWAP', '다음 세트 교대 전송 완료')">다음 세트 (교대)</button>
+    <button type="button" class="rbtn rbtn-sub" style="background:#9be000;color:#101404;" onclick="sendCmd('NEXT_SET_SWAP', '다음 세트 교대 전송 완료')">다음 세트</button>
+    <button type="button" class="rbtn rbtn-sub" style="background:#2b161c;border-color:#e11d48;color:#fda4af;" onclick="sendCmd('RESET', '전체 초기화 전송 완료')">⟳ 초기화</button>
   </div>
 
   <div id="statusLog" class="status">버튼을 누르면 아이패드 점수판이 즉시 움직입니다</div>
@@ -294,9 +295,9 @@
                 buttons: [
                   {
                     text: '취소',
-                    w: 45,
+                    w: 32,
                     radius: 14,
-                    text_size: 22,
+                    text_size: 20,
                     card: true,
                     back_color: 4934475,
                     text_color: 16777215,
@@ -304,12 +305,21 @@
                   },
                   {
                     text: '다음세트',
-                    w: 55,
+                    w: 36,
                     radius: 14,
-                    text_size: 22,
+                    text_size: 20,
                     back_color: 10215424,
                     text_color: 0,
                     request: { method: 'GET', url: base + 'NEXT_SET_SWAP', response_style: 3 }
+                  },
+                  {
+                    text: '초기화',
+                    w: 32,
+                    radius: 14,
+                    text_size: 20,
+                    back_color: 9109504,
+                    text_color: 16777215,
+                    request: { method: 'GET', url: base + 'RESET', response_style: 3 }
                   }
                 ]
               }
@@ -343,7 +353,8 @@
         ['우측 −1', base + 'RIGHT_MINUS'],
         ['서브 교대', base + 'SERVE_TOGGLE'],
         ['직전 취소', base + 'UNDO'],
-        ['다음 세트 (교대)', base + 'NEXT_SET_SWAP']
+        ['다음 세트 (교대)', base + 'NEXT_SET_SWAP'],
+        ['전체 초기화', base + 'RESET']
       ];
       document.getElementById('urlList').innerHTML = items.map(function (it) {
         return '<div class="url-row">' +
