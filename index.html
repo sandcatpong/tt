@@ -169,10 +169,10 @@
 
     .header-center {
       position: absolute;
-      top: 10px;
-      left: 37.2%;
-      width: 25.6%;
-      height: 84px;
+      top: 6px;
+      left: 36.8%;
+      width: 26.4%;
+      height: 90px;
       z-index: 20;
       display: -webkit-flex;
       display: flex;
@@ -192,7 +192,7 @@
       align-items: center;
       -webkit-justify-content: space-between;
       justify-content: space-between;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
     .header-center-bottom {
@@ -433,17 +433,25 @@
       box-shadow: none;
     }
 
+    #scoreLeftVal, #scoreRightVal {
+      font-size: 35.5vw;
+    }
+
+    #setLeftVal, #setRightVal {
+      font-size: 15.5vw;
+    }
+
     .mini-icon-btn {
       -webkit-appearance: none;
       appearance: none;
-      border: 1px solid #3c3c48;
-      background-color: #25252e;
+      border: 1.5px solid #4a4a5a;
+      background-color: #262630;
       color: #f4f4f5;
-      font-size: 13px;
-      font-weight: 800;
-      height: 38px;
-      padding: 0 11px;
-      border-radius: 8px;
+      font-size: 19px;
+      font-weight: 900;
+      height: 54px;
+      padding: 0 21px;
+      border-radius: 12px;
       cursor: pointer;
       display: -webkit-inline-flex;
       display: inline-flex;
@@ -453,19 +461,44 @@
     }
 
     .mini-icon-btn:active {
-      background-color: #353542;
+      background-color: #383846;
+    }
+
+    .mini-settings-btn {
+      font-size: 23px;
+      padding: 0 19px;
     }
 
     .mini-reset-btn {
       background-color: #2b161c;
       border: 1.5px solid #e11d48;
       color: #fda4af;
+      font-size: 16px;
       font-weight: 900;
-      padding: 0 13px;
+      height: 50px;
+      padding: 0 15px;
+      border-radius: 11px;
     }
 
     .mini-reset-btn:active {
       background-color: #4c1d29;
+    }
+
+    @media (max-width: 1120px), (orientation: portrait) {
+      .mini-icon-btn {
+        font-size: 16px;
+        height: 48px;
+        padding: 0 13px;
+      }
+      .mini-settings-btn {
+        font-size: 20px;
+        padding: 0 13px;
+      }
+      .mini-reset-btn {
+        font-size: 14px;
+        height: 46px;
+        padding: 0 11px;
+      }
     }
 
     .rule-caption {
@@ -474,7 +507,7 @@
       font-weight: 800;
       color: #a1a1aa;
       white-space: nowrap;
-      padding: 4px 10px;
+      padding: 3px 10px;
       border-radius: 999px;
     }
 
@@ -485,11 +518,11 @@
     }
 
     .dot {
-      width: 8px;
-      height: 8px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       display: inline-block;
-      margin-right: 4px;
+      margin-right: 6px;
     }
     .dot-gray { background-color: #6b7280; }
     .dot-lime { background-color: #9be000; }
@@ -710,12 +743,9 @@
         <div class="header-center-top">
           <button id="undoQuickBtn" type="button" class="mini-icon-btn">↩ 취소</button>
           <button id="resetQuickBtn" type="button" class="mini-icon-btn mini-reset-btn">⟳ 초기화</button>
-          <div>
-            <button id="fullscreenBtn" type="button" class="mini-icon-btn" style="margin-right:3px;padding:0 9px;">⛶</button>
-            <button id="menuOpenBtn" type="button" class="mini-icon-btn" style="padding:0 10px;">
-              <span id="syncDot" class="dot dot-gray"></span><span>⚙️</span>
-            </button>
-          </div>
+          <button id="menuOpenBtn" type="button" class="mini-icon-btn mini-settings-btn">
+            <span id="syncDot" class="dot dot-gray"></span><span>⚙️</span>
+          </button>
         </div>
         <div class="header-center-bottom">
           <span id="ruleCaption" class="rule-caption">SETS (11점)</span>
@@ -738,7 +768,7 @@
             <span id="hintLeft" class="card-hint" style="float:right;">터치 핸디 +1</span>
           </div>
           <div class="numeral-center">
-            <div id="scoreLeftVal" class="numeral" style="font-size:320px;"><span class="num-1digit">0</span></div>
+            <div id="scoreLeftVal" class="numeral"><span class="num-1digit">0</span></div>
           </div>
         </div>
         <div id="pointLeftDown" class="card-down-zone">▼ −1</div>
@@ -752,7 +782,7 @@
         <div class="punch-holes"><table class="punch-table"><tr id="holesSetLeft"></tr></table></div>
         <div id="setLeftUp" class="card-up-zone set-up-zone">
           <div class="numeral-center">
-            <div id="setLeftVal" class="numeral" style="font-size:165px;">0</div>
+            <div id="setLeftVal" class="numeral">0</div>
           </div>
         </div>
         <div id="setLeftDown" class="card-down-zone set-down-zone">−1</div>
@@ -766,7 +796,7 @@
         <div class="punch-holes"><table class="punch-table"><tr id="holesSetRight"></tr></table></div>
         <div id="setRightUp" class="card-up-zone set-up-zone">
           <div class="numeral-center">
-            <div id="setRightVal" class="numeral" style="font-size:165px;">0</div>
+            <div id="setRightVal" class="numeral">0</div>
           </div>
         </div>
         <div id="setRightDown" class="card-down-zone set-down-zone">−1</div>
@@ -827,7 +857,7 @@
             <span id="handiRightBadge" class="handi-badge invisible" style="float:right;">핸디 +0</span>
           </div>
           <div class="numeral-center">
-            <div id="scoreRightVal" class="numeral" style="font-size:320px;"><span class="num-1digit">0</span></div>
+            <div id="scoreRightVal" class="numeral"><span class="num-1digit">0</span></div>
           </div>
         </div>
         <div id="pointRightDown" class="card-down-zone">▼ −1</div>
@@ -855,6 +885,7 @@
         <button id="undoBtn" type="button" class="btn">↩ 직전 취소</button>
         <button id="soundBtn" type="button" class="btn">🔊 빵파레·효과음 ON</button>
         <button id="voiceBtn" type="button" class="btn">🗣 음성심판 OFF</button>
+        <button id="fullscreenBtn" type="button" class="btn">⛶ 전체화면</button>
         <button id="resetBtn" type="button" class="btn" style="border-color:#f43f5e;color:#fda4af;">초기화</button>
       </div>
 
@@ -960,13 +991,14 @@
         }
       }
 
-      // Dynamic Pixel Font-Size Calculator: +50% larger point & set numerals + 3x serve badge fit across Landscape & Portrait
+      // Dynamic Pixel Font-Size Calculator: Full +50% giant point & set numerals + iPad Home Screen launch animation guard
       function fitNumerals() {
         var pZone = document.getElementById('pointLeftUp');
         var sZone = document.getElementById('setLeftUp');
-        if (pZone && pZone.clientWidth > 0 && pZone.clientHeight > 0) {
-          var pSize = Math.floor(Math.min(pZone.clientHeight * 0.78, pZone.clientWidth * 0.94));
-          pSize = Math.max(110, Math.min(445, pSize));
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        if (pZone && pZone.clientWidth >= vw * 0.28 && pZone.clientHeight > 120) {
+          var pSize = Math.floor(Math.min(pZone.clientHeight * 0.84, pZone.clientWidth * 1.03));
+          pSize = Math.max(130, Math.min(640, pSize));
           document.getElementById('scoreLeftVal').style.fontSize = pSize + 'px';
           document.getElementById('scoreRightVal').style.fontSize = pSize + 'px';
 
@@ -976,9 +1008,9 @@
           if (sL) sL.style.fontSize = bSize + 'px';
           if (sR) sR.style.fontSize = bSize + 'px';
         }
-        if (sZone && sZone.clientWidth > 0 && sZone.clientHeight > 0) {
-          var sSize = Math.floor(Math.min(sZone.clientHeight * 0.72, sZone.clientWidth * 1.04));
-          sSize = Math.max(68, Math.min(235, sSize));
+        if (sZone && sZone.clientWidth >= vw * 0.09 && sZone.clientHeight > 80) {
+          var sSize = Math.floor(Math.min(sZone.clientHeight * 0.78, sZone.clientWidth * 1.30));
+          sSize = Math.max(80, Math.min(320, sSize));
           document.getElementById('setLeftVal').style.fontSize = sSize + 'px';
           document.getElementById('setRightVal').style.fontSize = sSize + 'px';
         }
@@ -1507,6 +1539,7 @@
         } else {
           winBox.classList.add('hidden');
         }
+        fitNumerals();
       }
 
       function bindCard(cardId, upId, downId, handler) {
@@ -1893,7 +1926,23 @@
 
       resizeAll();
       render();
-      setTimeout(resizeAll, 60);
+      var settleDelays = [60, 180, 420, 850, 1500, 2600];
+      for (var sd = 0; sd < settleDelays.length; sd++) {
+        setTimeout(resizeAll, settleDelays[sd]);
+      }
+      window.addEventListener('load', resizeAll);
+      window.addEventListener('pageshow', resizeAll);
+      document.addEventListener('visibilitychange', function () { setTimeout(resizeAll, 100); });
+      if (window.ResizeObserver) {
+        try {
+          var ro = new ResizeObserver(function () { resizeAll(); });
+          if (document.documentElement) ro.observe(document.documentElement);
+          var pEl = document.getElementById('pointLeftUp');
+          var sEl = document.getElementById('setLeftUp');
+          if (pEl) ro.observe(pEl);
+          if (sEl) ro.observe(sEl);
+        } catch (e) {}
+      }
 
       if (safeGet('andro_sync_disabled', '0') !== '1') {
         connectSync(syncUrl, syncRoom);
