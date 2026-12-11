@@ -24,7 +24,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .brand {
       background: var(--lime);
@@ -34,12 +34,21 @@
       border-radius: 6px;
       font-size: 14px;
     }
+    .net-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #1f2029;
+      border: 1px solid var(--border);
+      color: #bef264;
+    }
     .room-box {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 12px;
-      margin-bottom: 14px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -47,6 +56,7 @@
     .room-box label { font-size: 12px; font-weight: 700; color: #a1a1aa; white-space: nowrap; }
     .room-box input {
       flex: 1;
+      min-width: 0;
       background: #090a0d;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -56,8 +66,19 @@
       font-family: monospace;
       font-size: 14px;
     }
+    .ping-btn {
+      flex-shrink: 0;
+      background: #272935;
+      color: #e4e4e7;
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .rbtn {
       appearance: none;
       border: 1px solid var(--border);
@@ -75,10 +96,14 @@
     .rbtn-sub { font-size: 14px; padding: 13px 8px; font-weight: 800; }
     .status {
       text-align: center;
-      font-size: 13px;
-      color: #a1a1aa;
-      margin-bottom: 16px;
-      min-height: 20px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #d4d4d8;
+      margin-bottom: 14px;
+      min-height: 22px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
     }
     .url-panel {
       background: var(--card);
@@ -87,6 +112,29 @@
       padding: 14px;
     }
     .url-panel h2 { font-size: 14px; color: #bef264; margin-bottom: 8px; }
+    .srv-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .srv-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #101117;
+      color: #a1a1aa;
+      border-radius: 9px;
+      padding: 8px 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+    .srv-tab-active {
+      border-color: var(--lime);
+      background: rgba(155, 224, 0, 0.16);
+      color: #ecfccb;
+    }
     .url-row {
       display: flex;
       align-items: center;
@@ -115,13 +163,15 @@
   <div class="header">
     <div style="display:flex;align-items:center;gap:8px;">
       <span class="brand">andro</span>
-      <strong style="font-size:15px;">갤럭시 S24 리모컨 &amp; 워치 URL</strong>
+      <strong style="font-size:15px;">갤럭시 S24 리모컨 &amp; 워치 설정</strong>
     </div>
+    <span id="mqttBadge" class="net-pill">🔄 채널 연결중</span>
   </div>
 
   <div class="room-box">
     <label for="roomInput">방 코드</label>
     <input id="roomInput" type="text" value="andro-8426" />
+    <button type="button" class="ping-btn" onclick="sendCmd('PING', '아이패드 연결 테스트 신호 전송됨')">📡 연결테스트</button>
   </div>
 
   <div class="grid-2">
@@ -135,46 +185,237 @@
     <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('RIGHT_MINUS', '우측 −1 전송 완료')">우측 −1</button>
   </div>
 
-  <div class="grid-3" style="margin-bottom:12px;">
+  <div class="grid-3">
     <button type="button" class="rbtn rbtn-sub" onclick="sendCmd('UNDO', '직전 취소 전송 완료')">↩ 직전 취소</button>
     <button type="button" class="rbtn rbtn-sub" style="background:#9be000;color:#101404;" onclick="sendCmd('NEXT_SET_SWAP', '다음 세트 교대 전송 완료')">다음 세트</button>
     <button type="button" class="rbtn rbtn-sub" style="background:#2b161c;border-color:#e11d48;color:#fda4af;" onclick="sendCmd('RESET', '전체 초기화 전송 완료')">⟳ 초기화</button>
   </div>
 
-  <div id="statusLog" class="status">버튼을 누르면 아이패드 점수판이 즉시 움직입니다</div>
+  <div id="statusLog" class="status">버튼을 누르면 초고속 삼중 채널(MQTT + ntfy×2)로 아이패드에 즉시 전송됩니다</div>
 
   <div class="url-panel" style="margin-bottom:12px;border-color:rgba(155,224,0,0.45);">
     <h2>⚡ 액티브 맥스 워치 10초 자동세팅 (Zepp 'HTTP-Buttons' 전용)</h2>
-    <p style="font-size:12px;color:#d4d4d8;line-height:1.5;margin-bottom:10px;">
-      갤럭시 <strong>Zepp 앱 ➔ 기기 ➔ 앱 스토어</strong>에서 무료 앱 <strong>HTTP-Buttons</strong> 설치 후,<br/>
-      앱 설정(⚙️) 맨 아래 <strong>Configuration (raw JSON)</strong> 칸에 아래 버튼으로 복사한 코드를 그대로 붙여넣으면 7개 점수판 버튼과 시계 옆 바로가기 카드가 한 번에 완성됩니다!
+    <p style="font-size:12px;color:#d4d4d8;line-height:1.5;margin-bottom:8px;">
+      탁구장 이동 후 워치가 안 될 때는 먼저 <strong>갤럭시 와이파이를 끄고(LTE/5G) Zepp 앱을 한 번 열어</strong> 깨워주세요.<br/>
+      만약 기본 서버 일일 무료한도(429) 초과 시 아래 <strong>[백업 서버 2]</strong>를 눌러 복사 후 Zepp <strong>Configuration (raw JSON)</strong>에 붙여넣으면 아이패드 설정 변경 없이 즉시 작동합니다!
     </p>
+    <div class="srv-tabs">
+      <button id="srvTab1" type="button" class="srv-tab srv-tab-active" onclick="selectWatchServer('https://ntfy.sh', 1)">서버 1: ntfy.sh (기본)</button>
+      <button id="srvTab2" type="button" class="srv-tab" onclick="selectWatchServer('https://ntfy.adminforge.de', 2)">서버 2: 백업 (한도·차단 우회)</button>
+    </div>
     <button id="copyJsonBtn" type="button" class="copy-btn" style="width:100%;padding:12px;font-size:14px;border-radius:10px;" onclick="copyWatchJson(this)">
       📋 워치 전체 버튼 자동세팅(JSON) 원터치 복사
     </button>
   </div>
 
   <div class="url-panel">
-    <h2>🔗 개별 동작 URL 원터치 복사 (수동 등록 / Notify 앱용)</h2>
+    <h2>🔗 개별 동작 URL 원터치 복사 (수동 등록용)</h2>
     <div id="urlList"></div>
   </div>
 
   <script>
+    var PRIMARY_NTFY = 'https://ntfy.sh';
+    var BACKUP_NTFY = 'https://ntfy.adminforge.de';
+    var watchServerBase = PRIMARY_NTFY;
+    var MQTT_BROKERS = [
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://broker.hivemq.com:8884/mqtt'
+    ];
+
+    try {
+      var savedRoom = window.localStorage.getItem('andro_sync_room');
+      if (savedRoom) document.getElementById('roomInput').value = savedRoom;
+    } catch (e) {}
+
     function topicOf(room) {
       return 'andro_tt_' + String(room || 'andro-8426').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
     }
 
+    function mqttTopicOf(room) {
+      return 'andro_tt_v2/' + topicOf(room);
+    }
+
+    function utf8ToBytes(str) {
+      var out = [];
+      var enc = encodeURIComponent(String(str));
+      for (var i = 0; i < enc.length; i++) {
+        if (enc.charAt(i) === '%') {
+          out.push(parseInt(enc.substr(i + 1, 2), 16));
+          i += 2;
+        } else {
+          out.push(enc.charCodeAt(i));
+        }
+      }
+      return out;
+    }
+
+    function mqttEncodeLen(len) {
+      var out = [];
+      do {
+        var digit = len % 128;
+        len = Math.floor(len / 128);
+        if (len > 0) digit = digit | 0x80;
+        out.push(digit);
+      } while (len > 0);
+      return out;
+    }
+
+    function mqttEncodeStr(s) {
+      var b = utf8ToBytes(s);
+      return [(b.length >> 8) & 0xff, b.length & 0xff].concat(b);
+    }
+
+    // Persistent Pure-JS MQTT 3.1.1 Publisher for 25ms Zero-Quota Score Control
+    var mqttSock = null;
+    var mqttReady = false;
+    var mqttBrokerIdx = 0;
+    var mqttPingTimer = null;
+    var mqttQueue = [];
+
+    function updateMqttBadge() {
+      var el = document.getElementById('mqttBadge');
+      if (!el) return;
+      if (mqttReady) {
+        el.style.color = '#bef264';
+        el.textContent = '🟢 초고속 연결됨';
+      } else {
+        el.style.color = '#fcd34d';
+        el.textContent = '🟡 보조채널 대기';
+      }
+    }
+
+    function mqttPublishNow(room, payloadObj) {
+      if (!mqttSock || mqttSock.readyState !== 1 || !mqttReady) return false;
+      try {
+        var body = mqttEncodeStr(mqttTopicOf(room)).concat(utf8ToBytes(JSON.stringify(payloadObj)));
+        var pkt = [0x30].concat(mqttEncodeLen(body.length), body);
+        mqttSock.send(new Uint8Array(pkt));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function connectRemoteMqtt() {
+      if (!window.WebSocket || !window.Uint8Array) return;
+      if (mqttSock) {
+        try { mqttSock.onopen = mqttSock.onmessage = mqttSock.onerror = mqttSock.onclose = null; mqttSock.close(); } catch (e) {}
+        mqttSock = null;
+      }
+      mqttReady = false;
+      updateMqttBadge();
+      var brokers = (window.__ANDRO_TEST_MQTT_BROKERS && window.__ANDRO_TEST_MQTT_BROKERS.length)
+        ? window.__ANDRO_TEST_MQTT_BROKERS
+        : MQTT_BROKERS;
+      var url = brokers[mqttBrokerIdx % brokers.length];
+      try {
+        mqttSock = new WebSocket(url, 'mqtt');
+        mqttSock.binaryType = 'arraybuffer';
+      } catch (e) {
+        mqttBrokerIdx++;
+        setTimeout(connectRemoteMqtt, 3000);
+        return;
+      }
+
+      mqttSock.onopen = function () {
+        try {
+          var cid = 'andro_rem_' + Math.random().toString(16).slice(2, 10);
+          var vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x1e];
+          var body = vh.concat(mqttEncodeStr(cid));
+          var pkt = [0x10].concat(mqttEncodeLen(body.length), body);
+          mqttSock.send(new Uint8Array(pkt));
+        } catch (e) {}
+      };
+
+      mqttSock.onmessage = function (ev) {
+        if (!ev || !ev.data) return;
+        var u8 = new Uint8Array(ev.data);
+        if (u8.length >= 4 && (u8[0] & 0xf0) === 0x20 && u8[3] === 0) {
+          mqttReady = true;
+          updateMqttBadge();
+          while (mqttQueue.length > 0) {
+            var item = mqttQueue.shift();
+            mqttPublishNow(item.room, item.payload);
+          }
+          if (mqttPingTimer) clearInterval(mqttPingTimer);
+          mqttPingTimer = setInterval(function () {
+            if (mqttSock && mqttSock.readyState === 1) {
+              try { mqttSock.send(new Uint8Array([0xc0, 0x00])); } catch (e) {}
+            }
+          }, 18000);
+        }
+      };
+
+      mqttSock.onerror = function () {};
+      mqttSock.onclose = function () {
+        mqttReady = false;
+        updateMqttBadge();
+        if (mqttPingTimer) { clearInterval(mqttPingTimer); mqttPingTimer = null; }
+        mqttBrokerIdx++;
+        setTimeout(connectRemoteMqtt, 3000);
+      };
+    }
+
+    connectRemoteMqtt();
+    window.addEventListener('online', connectRemoteMqtt);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && !mqttReady) connectRemoteMqtt();
+    });
+
     function sendCmd(action, msg) {
-      var room = document.getElementById('roomInput').value;
-      var url = 'https://ntfy.sh/' + topicOf(room) + '/publish?message=' + encodeURIComponent(action);
-      document.getElementById('statusLog').textContent = '전송 중...';
-      fetch(url, { method: 'GET' })
-        .then(function () {
-          document.getElementById('statusLog').textContent = '✓ ' + msg + ' (' + room + ')';
-        })
-        .catch(function () {
-          document.getElementById('statusLog').textContent = '네트워크 연결을 확인해 주세요';
-        });
+      var room = (document.getElementById('roomInput').value || 'andro-8426').trim();
+      try { window.localStorage.setItem('andro_sync_room', room); } catch (e) {}
+      var msgId = 'cmd_' + Date.now() + '_' + Math.random().toString(16).slice(2, 8);
+      var payload = { id: msgId, action: action, autoStart: action !== 'PING' };
+      var encoded = encodeURIComponent(JSON.stringify(payload));
+      var topic = topicOf(room);
+      var logEl = document.getElementById('statusLog');
+
+      // 1. Instant MQTT publish (or queue if handshaking)
+      var sentViaMqtt = mqttPublishNow(room, payload);
+      if (!sentViaMqtt) {
+        if (mqttQueue.length > 5) mqttQueue.shift();
+        mqttQueue.push({ room: room, payload: payload });
+      }
+
+      if (sentViaMqtt) {
+        logEl.textContent = '⚡ ' + msg + ' (초고속 채널 · 방 ' + room + ')';
+      } else {
+        logEl.textContent = '전송 중...';
+      }
+
+      // 2. Simultaneous Dual-ntfy publish with HTTP 429 rate-limit detection
+      var url1 = PRIMARY_NTFY + '/' + topic + '/publish?message=' + encoded + '&_=' + Date.now();
+      var url2 = BACKUP_NTFY + '/' + topic + '/publish?message=' + encoded + '&_=' + Date.now();
+
+      var p1 = fetch(url1, { method: 'GET', cache: 'no-store' }).then(function (r) { return r.status; }).catch(function () { return 0; });
+      var p2 = fetch(url2, { method: 'GET', cache: 'no-store' }).then(function (r) { return r.status; }).catch(function () { return 0; });
+
+      Promise.all([p1, p2]).then(function (codes) {
+        var c1 = codes[0];
+        var c2 = codes[1];
+        if (c1 === 429) {
+          if (sentViaMqtt || c2 === 200) {
+            logEl.textContent = '✓ ' + msg + ' (백업채널 성공! ⚠️ ntfy.sh 무료한도 429 도달 → 워치는 아래 [서버 2: 백업]을 쓰세요)';
+            selectWatchServer(BACKUP_NTFY, 2);
+          } else {
+            logEl.textContent = '⚠️ ntfy.sh 속도제한(429) 감지 — 갤럭시 와이파이를 끄고 LTE/5G로 전환해 주세요';
+          }
+          return;
+        }
+        if (sentViaMqtt || c1 === 200 || c2 === 200) {
+          logEl.textContent = '✓ ' + msg + ' (' + room + ')';
+        } else {
+          logEl.textContent = '🔴 네트워크 차단 감지 — 갤럭시 와이파이를 끄고 모바일 데이터(LTE/5G)로 전환해 보세요!';
+        }
+      });
+    }
+
+    function selectWatchServer(baseUrl, tabNum) {
+      watchServerBase = baseUrl;
+      document.getElementById('srvTab1').className = 'srv-tab' + (tabNum === 1 ? ' srv-tab-active' : '');
+      document.getElementById('srvTab2').className = 'srv-tab' + (tabNum === 2 ? ' srv-tab-active' : '');
+      renderUrls();
     }
 
     function fallbackCopy(text, onDone) {
@@ -192,8 +433,8 @@
 
     function flashCopied(btn) {
       var prev = btn.textContent;
-      btn.textContent = '✓ 복사 완료! Zepp 설정에 붙여넣으세요';
-      setTimeout(function () { btn.textContent = prev; }, 1800);
+      btn.textContent = '✓ 복사 완료! Zepp 앱 설정(Configuration)에 붙여넣으세요';
+      setTimeout(function () { btn.textContent = prev; }, 1900);
     }
 
     function copyText(btn, text) {
@@ -220,7 +461,7 @@
 
     function buildHttpButtonsJson() {
       var room = document.getElementById('roomInput').value;
-      var base = 'https://ntfy.sh/' + topicOf(room) + '/publish?message=';
+      var base = watchServerBase + '/' + topicOf(room) + '/publish?message=';
       var cfg = {
         timeout: 8000,
         variables: {},
@@ -344,8 +585,9 @@
     }
 
     function renderUrls() {
-      var room = document.getElementById('roomInput').value;
-      var base = 'https://ntfy.sh/' + topicOf(room) + '/publish?message=';
+      var room = (document.getElementById('roomInput').value || 'andro-8426').trim();
+      try { window.localStorage.setItem('andro_sync_room', room); } catch (e) {}
+      var base = watchServerBase + '/' + topicOf(room) + '/publish?message=';
       var items = [
         ['좌측 +1', base + 'LEFT_PLUS'],
         ['우측 +1', base + 'RIGHT_PLUS'],

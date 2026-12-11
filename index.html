@@ -875,6 +875,17 @@
         <button id="controlsCloseBtn" type="button" class="btn" style="float:right;">✕ 닫기</button>
       </div>
 
+      <div style="margin-bottom:12px;padding:10px 12px;border-radius:11px;background-color:#101117;border:1px solid #2f3140;">
+        <div style="overflow:hidden;margin-bottom:6px;">
+          <span id="quickSyncBadge" style="font-size:12px;font-weight:800;color:#bef264;float:left;line-height:28px;">🔄 무선 채널 연결 확인 중...</span>
+          <span id="quickRoomBadge" style="font-size:12px;font-weight:800;color:#a1a1aa;float:right;line-height:28px;">방 코드: andro-8426</span>
+        </div>
+        <div>
+          <button id="quickReconnectBtn" type="button" class="btn btn-lime" style="margin-left:0;">🔄 새 와이파이 즉시 재연결 &amp; 통신 점검</button>
+          <button id="syncOpenBtn" type="button" class="btn">⌚ 방 코드 · 워치 연동 상세설정</button>
+        </div>
+      </div>
+
       <div style="margin-bottom:12px;">
         <button id="modeToggleBtn" type="button" class="btn">
           <span id="modeDot" class="dot dot-amber"></span>
@@ -889,7 +900,7 @@
         <button id="resetBtn" type="button" class="btn" style="border-color:#f43f5e;color:#fda4af;">초기화</button>
       </div>
 
-      <div style="overflow:hidden;padding-top:10px;border-top:1px solid #32333f;margin-bottom:12px;">
+      <div style="overflow:hidden;padding-top:10px;border-top:1px solid #32333f;">
         <label style="font-size:12px;color:#d4d4d8;cursor:pointer;float:left;line-height:32px;">
           <input id="keepHandicapInput" type="checkbox" checked /> 매 세트 핸디 자동 유지
         </label>
@@ -897,10 +908,6 @@
           <button id="testLeftFireworkBtn" type="button" class="btn">🎆 좌측 폭죽</button>
           <button id="testRightFireworkBtn" type="button" class="btn">🎆 우측 폭죽</button>
         </div>
-      </div>
-
-      <div style="text-align:right;padding-top:10px;border-top:1px solid #32333f;">
-        <button id="syncOpenBtn" type="button" class="btn btn-lime">⌚ 갤럭시 S24 + 액티브 맥스 연동 설정</button>
       </div>
     </div>
   </div>
@@ -1699,21 +1706,89 @@
         playFanfare(false);
       });
 
-      // Triple-Engine Low-Latency Wireless Sync (Primary WebSocket + SSE + XHR Fallback)
-      var ws = null;
-      var wsReconnectTimer = null;
-      var es = null;
-      var pollTimer = null;
+      // Quad-Redundant Roaming-Proof Wireless Sync:
+      // 1) Pure-JS MQTT 3.1.1 over WebSocket (EMQX / HiveMQ failover — unlimited msgs/day, 0 rate limit, 20s active PING)
+      // 2) Primary ntfy channel (https://ntfy.sh — Watch HTTP-Buttons compatible, strict 0-429 backoff & 75s watchdog)
+      // 3) Backup ntfy mirror (https://ntfy.adminforge.de — automatic Watch backup when ntfy.sh is blocked or 429-limited)
+      var BACKUP_NTFY_URL = 'https://ntfy.adminforge.de';
+      var MQTT_BROKERS = [
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
       var seenIds = {};
-      var pollSinceSec = Math.floor(Date.now() / 1000);
+      var seenOrder = [];
       var syncUrl = safeGet('andro_sync_url', 'https://ntfy.sh');
       var syncRoom = safeGet('andro_sync_room', 'andro-8426');
+      var syncChannels = [];
+      var mqttClient = null;
+      var lastWakeReconnectAt = 0;
+      var lastHiddenAt = 0;
+      var lastPingId = null;
 
       document.getElementById('serverUrlInput').value = syncUrl;
       document.getElementById('roomCodeInput').value = syncRoom;
 
+      function rememberId(id) {
+        if (!id) return false;
+        if (seenIds[id]) return true;
+        seenIds[id] = true;
+        seenOrder.push(id);
+        if (seenOrder.length > 400) {
+          var old = seenOrder.shift();
+          delete seenIds[old];
+        }
+        return false;
+      }
+
       function makeNtfyTopic(room) {
         return 'andro_tt_' + String(room || 'andro-8426').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      }
+
+      function makeMqttTopic(room) {
+        return 'andro_tt_v2/' + makeNtfyTopic(room);
+      }
+
+      function utf8ToBytes(str) {
+        var out = [];
+        var enc = encodeURIComponent(String(str));
+        for (var i = 0; i < enc.length; i++) {
+          if (enc.charAt(i) === '%') {
+            out.push(parseInt(enc.substr(i + 1, 2), 16));
+            i += 2;
+          } else {
+            out.push(enc.charCodeAt(i));
+          }
+        }
+        return out;
+      }
+
+      function bytesToUtf8(u8, start, end) {
+        var hex = '';
+        for (var i = start; i < end; i++) {
+          var b = u8[i].toString(16);
+          hex += '%' + (b.length < 2 ? '0' + b : b);
+        }
+        try { return decodeURIComponent(hex); } catch (e) {
+          var s = '';
+          for (var j = start; j < end; j++) s += String.fromCharCode(u8[j]);
+          return s;
+        }
+      }
+
+      function mqttEncodeLen(len) {
+        var out = [];
+        do {
+          var digit = len % 128;
+          len = Math.floor(len / 128);
+          if (len > 0) digit = digit | 0x80;
+          out.push(digit);
+        } while (len > 0);
+        return out;
+      }
+
+      function mqttEncodeStr(s) {
+        var b = utf8ToBytes(s);
+        return [(b.length >> 8) & 0xff, b.length & 0xff].concat(b);
       }
 
       window.copySyncUrl = function (btn, txt) {
@@ -1729,6 +1804,8 @@
       function refreshWebhooks() {
         var u = (document.getElementById('serverUrlInput').value || 'https://ntfy.sh').trim().replace(/\/+$/, '');
         var r = (document.getElementById('roomCodeInput').value || 'andro-8426').trim();
+        var qRoom = document.getElementById('quickRoomBadge');
+        if (qRoom) qRoom.textContent = '방 코드: ' + r;
         var box = document.getElementById('webhookBox');
         if (!box) return;
         var topic = makeNtfyTopic(r);
@@ -1769,6 +1846,13 @@
       function runActionString(actRaw, autoStart) {
         var act = String(actRaw || '').trim().toUpperCase();
         if (!act) return;
+        if (act === 'PING') {
+          var qb = document.getElementById('quickSyncBadge');
+          if (qb) qb.textContent = '✅ 양방향 무선 통신 테스트 성공! (' + syncRoom + ')';
+          document.getElementById('syncStatusText').textContent = '✅ 무선 신호 수신 테스트 성공! (' + syncRoom + ')';
+          playFlip(true);
+          return;
+        }
         if (act === 'RESET') { resetMatch(); return; }
         if (act === 'SERVE_LEFT') { selectServer('left', false); return; }
         if (act === 'SERVE_RIGHT') { selectServer('right', false); return; }
@@ -1782,35 +1866,474 @@
         else if (act === 'UNDO') undo();
       }
 
-      function handleNtfyEvent(obj) {
-        if (!obj || !obj.id) return;
-        if (seenIds[obj.id]) return;
-        seenIds[obj.id] = true;
-        if (obj.time && obj.time >= pollSinceSec) pollSinceSec = obj.time;
-        if (obj.event === 'message' && obj.message) {
-          try {
-            var parsed = JSON.parse(obj.message);
-            if (parsed && parsed.action) { runActionString(parsed.action, parsed.autoStart); return; }
-          } catch (e) {}
-          runActionString(obj.message, true);
+      function handlePayloadText(rawText, fallbackId) {
+        if (!rawText) return;
+        var trimmed = String(rawText).trim();
+        if (!trimmed) return;
+        try {
+          var parsed = JSON.parse(trimmed);
+          if (parsed && parsed.action) {
+            var dedupKey = parsed.id || fallbackId;
+            if (dedupKey && rememberId(dedupKey)) return;
+            if (lastPingId && parsed.id === lastPingId) {
+              lastPingId = null;
+              runActionString('PING', false);
+              return;
+            }
+            runActionString(parsed.action, parsed.autoStart);
+            return;
+          }
+        } catch (e) {}
+        if (fallbackId && rememberId(fallbackId)) return;
+        runActionString(trimmed, true);
+      }
+
+      function updateSyncIndicators(customNote) {
+        var dot = document.getElementById('syncDot');
+        var txt = document.getElementById('syncStatusText');
+        var qBadge = document.getElementById('quickSyncBadge');
+        var qRoom = document.getElementById('quickRoomBadge');
+        if (qRoom) qRoom.textContent = '방 코드: ' + syncRoom;
+
+        if (safeGet('andro_sync_disabled', '0') === '1') {
+          dot.className = 'dot dot-gray';
+          txt.textContent = '연결 해제됨';
+          if (qBadge) { qBadge.style.color = '#9ca3af'; qBadge.textContent = '⚪ 무선 연동 해제됨'; }
+          return;
+        }
+
+        var mqttOk = Boolean(mqttClient && mqttClient.connected);
+        var ntfyOkCount = 0;
+        var rateLimited = false;
+        for (var i = 0; i < syncChannels.length; i++) {
+          if (syncChannels[i].connected) ntfyOkCount++;
+          if (syncChannels[i].rateLimited) rateLimited = true;
+        }
+
+        if (mqttOk || ntfyOkCount > 0) {
+          dot.className = 'dot dot-lime';
+          var parts = [];
+          if (mqttOk) parts.push('초고속MQTT');
+          if (ntfyOkCount > 0) parts.push('워치채널×' + ntfyOkCount);
+          var summary = '🟢 실시간 연동됨 (' + parts.join(' + ') + ')';
+          if (rateLimited) summary += ' · ntfy.sh 한도제한→백업채널 작동중';
+          txt.textContent = customNote || summary;
+          if (qBadge) {
+            qBadge.style.color = '#bef264';
+            qBadge.textContent = customNote || summary;
+          }
+        } else {
+          dot.className = 'dot dot-amber';
+          var waitMsg = rateLimited
+            ? '🟡 ntfy.sh 일시 속도제한(429) 대기 중 — 백업 채널 재연결 중...'
+            : '🟡 새 와이파이 실시간 채널 연결 중...';
+          txt.textContent = customNote || waitMsg;
+          if (qBadge) {
+            qBadge.style.color = '#fcd34d';
+            qBadge.textContent = customNote || waitMsg;
+          }
         }
       }
 
-      function startXhrPolling(base, topic) {
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(function () {
+      // Pure-JS MQTT 3.1.1 over WebSocket Subscriber + Loopback Publisher
+      function createMqttChannel(room) {
+        var brokers = (window.__ANDRO_TEST_MQTT_BROKERS && window.__ANDRO_TEST_MQTT_BROKERS.length)
+          ? window.__ANDRO_TEST_MQTT_BROKERS
+          : MQTT_BROKERS;
+        var topic = makeMqttTopic(room);
+        var stopped = false;
+        var brokerIdx = 0;
+        var sock = null;
+        var pingTimer = null;
+        var reconnectTimer = null;
+        var lastTrafficAt = 0;
+        var failStreak = 0;
+        var api = {
+          connected: false,
+          publish: function (payloadObj) {
+            if (!sock || sock.readyState !== 1 || !api.connected) return false;
+            try {
+              var body = mqttEncodeStr(topic).concat(utf8ToBytes(JSON.stringify(payloadObj)));
+              var pkt = [0x30].concat(mqttEncodeLen(body.length), body);
+              sock.send(new Uint8Array(pkt));
+              return true;
+            } catch (e) {
+              return false;
+            }
+          },
+          stop: function () {
+            stopped = true;
+            api.connected = false;
+            if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+            if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+            if (sock) {
+              try { sock.onopen = sock.onmessage = sock.onerror = sock.onclose = null; sock.close(); } catch (e) {}
+              sock = null;
+            }
+          }
+        };
+
+        function scheduleNext() {
+          if (stopped) return;
+          api.connected = false;
+          updateSyncIndicators();
+          if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          var delay = Math.min(20000, 2200 * Math.pow(1.7, Math.min(5, failStreak)));
+          brokerIdx = (brokerIdx + 1) % brokers.length;
+          reconnectTimer = setTimeout(openBroker, delay);
+        }
+
+        function openBroker() {
+          if (stopped || !window.WebSocket || !window.Uint8Array) return;
+          var url = brokers[brokerIdx % brokers.length];
+          try {
+            sock = new WebSocket(url, 'mqtt');
+            sock.binaryType = 'arraybuffer';
+          } catch (e) {
+            failStreak++;
+            scheduleNext();
+            return;
+          }
+
+          var connectGuard = setTimeout(function () {
+            if (!api.connected && sock) {
+              try { sock.close(); } catch (e) {}
+            }
+          }, 7000);
+
+          sock.onopen = function () {
+            try {
+              var cid = 'andro_ipad_' + Math.random().toString(16).slice(2, 10);
+              var vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x1e];
+              var body = vh.concat(mqttEncodeStr(cid));
+              var pkt = [0x10].concat(mqttEncodeLen(body.length), body);
+              sock.send(new Uint8Array(pkt));
+            } catch (e) {}
+          };
+
+          sock.onmessage = function (ev) {
+            if (!ev || !ev.data) return;
+            lastTrafficAt = Date.now();
+            var u8 = new Uint8Array(ev.data);
+            var offset = 0;
+            while (offset < u8.length) {
+              var hdr = u8[offset];
+              var pType = hdr & 0xf0;
+              var mult = 1;
+              var remLen = 0;
+              var idx = offset + 1;
+              var b;
+              do {
+                if (idx >= u8.length) return;
+                b = u8[idx++];
+                remLen += (b & 0x7f) * mult;
+                mult *= 128;
+              } while ((b & 0x80) !== 0);
+              var pktEnd = idx + remLen;
+              if (pktEnd > u8.length) return;
+
+              if (pType === 0x20) { // CONNACK
+                clearTimeout(connectGuard);
+                if (remLen >= 2 && u8[idx + 1] === 0) {
+                  api.connected = true;
+                  failStreak = 0;
+                  updateSyncIndicators();
+                  // Send SUBSCRIBE QoS 0
+                  var subBody = [0x00, 0x01].concat(mqttEncodeStr(topic), [0x00]);
+                  var subPkt = [0x82].concat(mqttEncodeLen(subBody.length), subBody);
+                  try { sock.send(new Uint8Array(subPkt)); } catch (e) {}
+                  if (pingTimer) clearInterval(pingTimer);
+                  pingTimer = setInterval(function () {
+                    if (!sock || sock.readyState !== 1) return;
+                    if (Date.now() - lastTrafficAt > 36000) {
+                      try { sock.close(); } catch (e) {}
+                      return;
+                    }
+                    try { sock.send(new Uint8Array([0xc0, 0x00])); } catch (e) {}
+                  }, 18000);
+                } else {
+                  try { sock.close(); } catch (e) {}
+                }
+              } else if (pType === 0x30) { // PUBLISH
+                var tLen = (u8[idx] << 8) | u8[idx + 1];
+                var pStart = idx + 2 + tLen;
+                var qos = (hdr >> 1) & 0x03;
+                if (qos > 0) pStart += 2;
+                if (pStart <= pktEnd) {
+                  var msgStr = bytesToUtf8(u8, pStart, pktEnd);
+                  handlePayloadText(msgStr, null);
+                }
+              }
+              offset = pktEnd;
+            }
+          };
+
+          sock.onerror = function () {};
+          sock.onclose = function () {
+            clearTimeout(connectGuard);
+            sock = null;
+            failStreak++;
+            scheduleNext();
+          };
+        }
+
+        openBroker();
+        return api;
+      }
+
+      // Disciplined Single-Transport ntfy Channel (Zero 429 Request Storms + 75s Watchdog)
+      function createNtfyChannel(baseUrl, room) {
+        var base = String(baseUrl || '').trim().replace(/\/+$/, '');
+        var topic = makeNtfyTopic(room);
+        var stopped = false;
+        var ws = null;
+        var es = null;
+        var pollTimer = null;
+        var reconnectTimer = null;
+        var watchdogTimer = null;
+        var lastServerTime = 0;
+        var lastFrameAt = 0;
+        var failStreak = 0;
+
+        var ch = {
+          base: base,
+          connected: false,
+          rateLimited: false,
+          stop: function () {
+            stopped = true;
+            ch.connected = false;
+            clearAllTimers();
+            closeTransports();
+          }
+        };
+
+        function clearAllTimers() {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
+        }
+
+        function closeTransports() {
+          if (ws) { try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
+          if (es) { try { es.onopen = es.onmessage = es.onerror = null; es.close(); } catch (e) {} es = null; }
+        }
+
+        function onNtfyJsonLine(line) {
+          if (!line) return;
+          var obj;
+          try { obj = JSON.parse(line); } catch (e) { return; }
+          if (!obj) return;
+          lastFrameAt = Date.now();
+          if (obj.time && obj.time > lastServerTime) lastServerTime = obj.time;
+          if (obj.event === 'open' || obj.event === 'keepalive') {
+            ch.connected = true;
+            ch.rateLimited = false;
+            failStreak = 0;
+            updateSyncIndicators();
+            return;
+          }
+          if (obj.event === 'message' && obj.message) {
+            handlePayloadText(obj.message, obj.id || null);
+          }
+        }
+
+        function armWatchdog(restartFn) {
+          if (watchdogTimer) clearInterval(watchdogTimer);
+          lastFrameAt = Date.now();
+          watchdogTimer = setInterval(function () {
+            if (stopped) return;
+            // ntfy sends keepalive every 45-55s; >78s silence means half-open zombie socket after Wi-Fi switch
+            if (Date.now() - lastFrameAt > 78000) {
+              ch.connected = false;
+              updateSyncIndicators();
+              restartFn();
+            }
+          }, 15000);
+        }
+
+        function startGentlePolling() {
+          if (stopped) return;
+          closeTransports();
+          if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
+          if (pollTimer) clearInterval(pollTimer);
+
+          function pollOnce() {
+            if (stopped) return;
+            try {
+              var sinceParam = lastServerTime > 0 ? String(lastServerTime) : '15s';
+              var xhr = new XMLHttpRequest();
+              xhr.open('GET', base + '/' + topic + '/json?poll=1&since=' + sinceParam, true);
+              xhr.timeout = 7000;
+              xhr.onreadystatechange = function () {
+                if (xhr.readyState !== 4 || stopped) return;
+                if (xhr.status === 200) {
+                  ch.connected = true;
+                  ch.rateLimited = false;
+                  failStreak = 0;
+                  updateSyncIndicators();
+                  var lines = (xhr.responseText || '').split('\n');
+                  for (var i = 0; i < lines.length; i++) {
+                    var ln = lines[i].trim();
+                    if (ln) onNtfyJsonLine(ln);
+                  }
+                } else if (xhr.status === 429) {
+                  // Respect ntfy 429 rate limit: pause 35s so 5s refill bucket recovers!
+                  ch.connected = false;
+                  ch.rateLimited = true;
+                  updateSyncIndicators();
+                  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                  reconnectTimer = setTimeout(openWsFirst, 35000);
+                } else if (xhr.status >= 400 || xhr.status === 0) {
+                  ch.connected = false;
+                  updateSyncIndicators();
+                }
+              };
+              xhr.send();
+            } catch (e) {}
+          }
+
+          pollOnce();
+          // 8.5s interval = 7 req/min, strictly below ntfy.sh 12 req/min (1 req / 5s) replenish limit
+          pollTimer = setInterval(pollOnce, 8500);
+        }
+
+        function trySseFallback() {
+          if (stopped) return;
+          closeTransports();
+          if (!window.EventSource) { startGentlePolling(); return; }
+          try {
+            es = new EventSource(base + '/' + topic + '/sse');
+            var opened = false;
+            es.onopen = function () {
+              opened = true;
+              ch.connected = true;
+              ch.rateLimited = false;
+              failStreak = 0;
+              updateSyncIndicators();
+              armWatchdog(function () {
+                closeTransports();
+                openWsFirst();
+              });
+            };
+            es.onmessage = function (ev) {
+              if (ev && ev.data) onNtfyJsonLine(ev.data);
+            };
+            es.onerror = function () {
+              closeTransports();
+              ch.connected = false;
+              updateSyncIndicators();
+              failStreak++;
+              var waitMs = opened ? 5000 : Math.min(30000, 6000 * failStreak);
+              reconnectTimer = setTimeout(startGentlePolling, waitMs);
+            };
+          } catch (e) {
+            startGentlePolling();
+          }
+        }
+
+        function openWsFirst() {
+          if (stopped) return;
+          clearAllTimers();
+          closeTransports();
+          if (!window.WebSocket) { trySseFallback(); return; }
+          var opened = false;
+          try {
+            var wsBase = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+            ws = new WebSocket(wsBase + '/' + topic + '/ws');
+            ws.onopen = function () {
+              opened = true;
+              ch.connected = true;
+              ch.rateLimited = false;
+              failStreak = 0;
+              updateSyncIndicators();
+              armWatchdog(function () {
+                openWsFirst();
+              });
+            };
+            ws.onmessage = function (ev) {
+              if (!ev || !ev.data) return;
+              var lines = String(ev.data).split('\n');
+              for (var i = 0; i < lines.length; i++) {
+                var ln = lines[i].trim();
+                if (ln) onNtfyJsonLine(ln);
+              }
+            };
+            ws.onerror = function () {};
+            ws.onclose = function () {
+              ws = null;
+              ch.connected = false;
+              updateSyncIndicators();
+              if (stopped) return;
+              failStreak++;
+              if (!opened && failStreak <= 2) {
+                // Router likely blocks WebSocket or 429 on /ws -> wait 3.5s then try single SSE stream
+                reconnectTimer = setTimeout(trySseFallback, 3500);
+              } else {
+                var backoff = Math.min(32000, 4000 * Math.pow(1.8, Math.min(4, failStreak)));
+                reconnectTimer = setTimeout(openWsFirst, backoff);
+              }
+            };
+          } catch (e) {
+            reconnectTimer = setTimeout(trySseFallback, 3000);
+          }
+        }
+
+        openWsFirst();
+        return ch;
+      }
+
+      function disconnectSync() {
+        if (mqttClient) { mqttClient.stop(); mqttClient = null; }
+        for (var i = 0; i < syncChannels.length; i++) {
+          syncChannels[i].stop();
+        }
+        syncChannels = [];
+        updateSyncIndicators();
+      }
+
+      function connectSync(url, room) {
+        disconnectSync();
+        var base = (url || 'https://ntfy.sh').trim().replace(/\/+$/, '') || 'https://ntfy.sh';
+        syncUrl = base;
+        syncRoom = (room || 'andro-8426').trim() || 'andro-8426';
+        safeSet('andro_sync_url', syncUrl);
+        safeSet('andro_sync_room', syncRoom);
+        document.getElementById('serverUrlInput').value = syncUrl;
+        document.getElementById('roomCodeInput').value = syncRoom;
+        refreshWebhooks();
+        updateSyncIndicators('🔄 실시간 무선 채널 연결 중...');
+
+        mqttClient = createMqttChannel(syncRoom);
+        syncChannels.push(createNtfyChannel(syncUrl, syncRoom));
+        if (syncUrl.toLowerCase() !== BACKUP_NTFY_URL.toLowerCase()) {
+          syncChannels.push(createNtfyChannel(BACKUP_NTFY_URL, syncRoom));
+        }
+      }
+
+      function forceFreshReconnectAndPing() {
+        safeRemove('andro_sync_disabled');
+        lastWakeReconnectAt = Date.now();
+        connectSync(
+          document.getElementById('serverUrlInput').value || syncUrl,
+          document.getElementById('roomCodeInput').value || syncRoom
+        );
+        updateSyncIndicators('🔄 새 와이파이 무선 채널 재연결 및 자가 테스트 중...');
+        setTimeout(function () {
+          var pid = 'ping_' + Date.now() + '_' + Math.random().toString(16).slice(2, 7);
+          lastPingId = pid;
+          var payload = { id: pid, action: 'PING', autoStart: false };
+          var sentMqtt = mqttClient && mqttClient.publish(payload);
+          var topic = makeNtfyTopic(syncRoom);
           try {
             var xhr = new XMLHttpRequest();
-            xhr.open('GET', base + '/' + topic + '/json?poll=1&since=' + pollSinceSec, true);
+            xhr.open('GET', syncUrl + '/' + topic + '/publish?message=' + encodeURIComponent(JSON.stringify(payload)) + '&_=' + Date.now(), true);
             xhr.onreadystatechange = function () {
-              if (xhr.readyState === 4 && xhr.status === 200) {
-                document.getElementById('syncDot').className = 'dot dot-lime';
-                document.getElementById('syncStatusText').textContent = '🟢 실시간 연동됨 (' + syncRoom + ')';
-                var lines = (xhr.responseText || '').split('\n');
-                for (var l = 0; l < lines.length; l++) {
-                  var line = lines[l].trim();
-                  if (!line) continue;
-                  try { handleNtfyEvent(JSON.parse(line)); } catch (e) {}
+              if (xhr.readyState === 4) {
+                if (xhr.status === 429 && !sentMqtt) {
+                  updateSyncIndicators('⚠️ ntfy.sh 무료한도(429) 감지 — 백업 채널로 자동 우회 대기 중');
+                } else if (xhr.status === 0 && !sentMqtt) {
+                  updateSyncIndicators('🔴 현재 와이파이의 인터넷 연결(로그인 페이지 여부)을 확인해 주세요');
                 }
               }
             };
@@ -1819,97 +2342,8 @@
         }, 1200);
       }
 
-      function disconnectSync() {
-        if (wsReconnectTimer) { clearTimeout(wsReconnectTimer); wsReconnectTimer = null; }
-        if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
-        if (es) { try { es.close(); } catch (e) {} es = null; }
-        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-        document.getElementById('syncDot').className = 'dot dot-gray';
-        document.getElementById('syncStatusText').textContent = '연결 해제됨';
-      }
-
-      function openSseFallback(base, topic) {
-        if (es) return;
-        if (window.EventSource) {
-          try {
-            es = new EventSource(base + '/' + topic + '/sse');
-            es.onmessage = function (ev) {
-              try { handleNtfyEvent(JSON.parse(ev.data)); } catch (e) {}
-            };
-            es.onopen = function () {
-              if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-              document.getElementById('syncDot').className = 'dot dot-lime';
-              document.getElementById('syncStatusText').textContent = '🟢 실시간 연동됨 (' + syncRoom + ')';
-            };
-            es.onerror = function () {
-              if (!ws && !pollTimer) startXhrPolling(base, topic);
-            };
-            return;
-          } catch (e) {}
-        }
-        if (!pollTimer) startXhrPolling(base, topic);
-      }
-
-      function connectSync(url, room) {
-        disconnectSync();
-        var base = (url || 'https://ntfy.sh').trim().replace(/\/+$/, '');
-        if (!base) return;
-        syncUrl = base;
-        syncRoom = (room || 'andro-8426').trim();
-        safeSet('andro_sync_url', syncUrl);
-        safeSet('andro_sync_room', syncRoom);
-        pollSinceSec = Math.floor(Date.now() / 1000);
-
-        var topic = makeNtfyTopic(syncRoom);
-        document.getElementById('syncStatusText').textContent = '초저지연 실시간 채널 연결 중...';
-
-        var liveConnected = false;
-
-        function openWebSocket() {
-          if (safeGet('andro_sync_disabled', '0') === '1') return;
-          if (!window.WebSocket) { openSseFallback(base, topic); return; }
-          try {
-            var wsBase = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
-            ws = new WebSocket(wsBase + '/' + topic + '/ws');
-            ws.onopen = function () {
-              liveConnected = true;
-              if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-              if (es) { try { es.close(); } catch (e) {} es = null; }
-              document.getElementById('syncDot').className = 'dot dot-lime';
-              document.getElementById('syncStatusText').textContent = '🟢 초저지연 실시간 연동됨 (' + syncRoom + ')';
-            };
-            ws.onmessage = function (ev) {
-              if (!ev || !ev.data) return;
-              var lines = String(ev.data).split('\n');
-              for (var i = 0; i < lines.length; i++) {
-                var ln = lines[i].trim();
-                if (!ln) continue;
-                try { handleNtfyEvent(JSON.parse(ln)); } catch (e) {}
-              }
-            };
-            ws.onerror = function () {
-              if (!liveConnected) openSseFallback(base, topic);
-            };
-            ws.onclose = function () {
-              ws = null;
-              if (safeGet('andro_sync_disabled', '0') === '1') return;
-              openSseFallback(base, topic);
-              if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
-              wsReconnectTimer = setTimeout(openWebSocket, 1500);
-            };
-          } catch (e) {
-            openSseFallback(base, topic);
-          }
-        }
-
-        openWebSocket();
-
-        setTimeout(function () {
-          if (!liveConnected && !es && !pollTimer && safeGet('andro_sync_disabled', '0') !== '1') {
-            openSseFallback(base, topic);
-          }
-        }, 2200);
-      }
+      var quickRecBtn = document.getElementById('quickReconnectBtn');
+      if (quickRecBtn) quickRecBtn.addEventListener('click', forceFreshReconnectAndPing);
 
       document.getElementById('syncSaveConnectBtn').addEventListener('click', function () {
         safeRemove('andro_sync_disabled');
@@ -1924,6 +2358,32 @@
         disconnectSync();
       });
 
+      function autoHealOnWakeOrNetwork() {
+        resizeAll();
+        if (safeGet('andro_sync_disabled', '0') === '1') return;
+        var now = Date.now();
+        if (now - lastWakeReconnectAt < 5000) return;
+        var mqttOk = Boolean(mqttClient && mqttClient.connected);
+        var anyNtfyOk = false;
+        for (var i = 0; i < syncChannels.length; i++) {
+          if (syncChannels[i].connected) anyNtfyOk = true;
+        }
+        // Always refresh connections if returning after >8s sleep OR if any primary channel is down
+        if ((lastHiddenAt > 0 && now - lastHiddenAt > 8000) || !mqttOk || !anyNtfyOk) {
+          lastWakeReconnectAt = now;
+          connectSync(syncUrl, syncRoom);
+        }
+      }
+
+      window.addEventListener('online', function () {
+        if (safeGet('andro_sync_disabled', '0') === '1') return;
+        lastWakeReconnectAt = Date.now();
+        connectSync(syncUrl, syncRoom);
+      });
+      window.addEventListener('offline', function () {
+        updateSyncIndicators('⚪ 아이패드 와이파이 끊김 — 연결 대기 중');
+      });
+
       resizeAll();
       render();
       var settleDelays = [60, 180, 420, 850, 1500, 2600];
@@ -1931,8 +2391,15 @@
         setTimeout(resizeAll, settleDelays[sd]);
       }
       window.addEventListener('load', resizeAll);
-      window.addEventListener('pageshow', resizeAll);
-      document.addEventListener('visibilitychange', function () { setTimeout(resizeAll, 100); });
+      window.addEventListener('pageshow', autoHealOnWakeOrNetwork);
+      window.addEventListener('focus', autoHealOnWakeOrNetwork);
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          lastHiddenAt = Date.now();
+        } else {
+          setTimeout(autoHealOnWakeOrNetwork, 120);
+        }
+      });
       if (window.ResizeObserver) {
         try {
           var ro = new ResizeObserver(function () { resizeAll(); });
