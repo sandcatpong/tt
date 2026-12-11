@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="andro Score" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%239be000'/%3E%3C/svg%3E" />
+  <title>andro Fullscreen Scoreboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0d0d10 !important;
+      color: #f8f8fa;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    .hidden { display: none !important; }
+    .invisible { visibility: hidden !important; pointer-events: none !important; }
+
+    /* Shown ONLY when opened in Google Drive / Files static preview where JS is blocked */
+    #staticPreviewNotice {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      -webkit-transform: translateX(-50%);
+      transform: translateX(-50%);
+      z-index: 9999;
+      background-color: #fde047;
+      color: #111111;
+      border: 2px solid #111111;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 900;
+      text-align: center;
+      max-width: 92%;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+    }
+
+    #fireworksCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    .svg-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* 100% Explicit Absolute Coordinate Architecture: 0 nested flex-height bugs on any iPadOS */
+    .board-root {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0d0d10;
+      overflow: hidden;
+    }
+
+    /* Top Spiral Wire Binding Strip */
+    .spiral-strip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 22px;
+      padding: 4px 26px 0;
+      background-color: #0d0d10;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .spiral-table {
+      width: 100%;
+      height: 22px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .spiral-table td {
+      text-align: center;
+      vertical-align: bottom;
+    }
+
+    .ring-wire {
+      display: inline-block;
+      width: 3px;
+      height: 20px;
+      margin: 0 1px;
+      border-radius: 4px;
+      background-color: #b4b4be;
+      border-left: 1px solid #52525b;
+      border-right: 1px solid #18181b;
+    }
+
+    /* Main Matte-Charcoal Scoreboard Surface */
+    .andro-board {
+      position: absolute;
+      top: 16px;
+      left: 0;
+      right: 0;
+      bottom: 18px;
+      background-color: #1b1b20;
+      border-top: 1px solid #32323a;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    /* Bottom Base Tray Lip */
+    .andro-tray {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 18px;
+      background-color: #0b0b0e;
+      border-top: 2px solid #2e2e36;
+      z-index: 30;
+    }
+
+    /* Locked 34px Headers Above All 3 Columns (0px layout shift) */
+    .header-left {
+      position: absolute;
+      top: 12px;
+      left: 1.8%;
+      width: 34.6%;
+      height: 34px;
+      line-height: 34px;
+      text-align: center;
+      z-index: 20;
+    }
+
+    .header-center {
+      position: absolute;
+      top: 12px;
+      left: 37.8%;
+      width: 24.4%;
+      height: 34px;
+      z-index: 20;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+    }
+
+    .header-right {
+      position: absolute;
+      top: 12px;
+      right: 1.8%;
+      width: 34.6%;
+      height: 34px;
+      line-height: 34px;
+      text-align: center;
+      z-index: 20;
+    }
+
+    /* Left & Right Large Hanging Point Cards */
+    .card-point-left {
+      position: absolute;
+      top: 52px;
+      left: 1.8%;
+      width: 34.6%;
+      bottom: 14px;
+      z-index: 15;
+    }
+
+    .card-point-right {
+      position: absolute;
+      top: 52px;
+      right: 1.8%;
+      width: 34.6%;
+      bottom: 14px;
+      z-index: 15;
+    }
+
+    /* Center Two Smaller Set Cards */
+    .card-set-left {
+      position: absolute;
+      top: 52px;
+      left: 37.8%;
+      width: 11.6%;
+      height: 49%;
+      z-index: 15;
+    }
+
+    .card-set-right {
+      position: absolute;
+      top: 52px;
+      right: 37.8%;
+      width: 11.6%;
+      height: 49%;
+      z-index: 15;
+    }
+
+    /* Portrait Aspect Adjustment so Set Cards Stay Proportional */
+    @media (orientation: portrait) {
+      .card-set-left, .card-set-right {
+        height: 37%;
+      }
+    }
+
+    /* Matte-Black PVC Flip Card Styling */
+    .flip-card {
+      background-color: #101014;
+      border: 1px solid #2c2c35;
+      border-radius: 5px;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+      cursor: pointer;
+      -webkit-transform-origin: top center;
+      transform-origin: top center;
+    }
+
+    .punch-holes {
+      position: absolute;
+      top: 5px;
+      left: 8px;
+      right: 8px;
+      height: 12px;
+      z-index: 5;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .punch-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .punch-table td {
+      text-align: center;
+    }
+
+    .punch-hole {
+      display: inline-block;
+      width: 9px;
+      height: 11px;
+      border-radius: 2px;
+      background-color: #050507;
+      border: 1px solid #272730;
+    }
+
+    .card-up-zone {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 40px;
+      z-index: 4;
+    }
+
+    .set-up-zone {
+      bottom: 28px;
+    }
+
+    .card-overlay-top {
+      position: absolute;
+      top: 22px;
+      left: 10px;
+      right: 10px;
+      height: 24px;
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    .handi-badge {
+      display: inline-block;
+      background-color: #3b2f12;
+      color: #fde68a;
+      border: 1px solid #b48a28;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .card-hint {
+      font-size: 12px;
+      font-weight: 800;
+      color: #fcd34d;
+      white-space: nowrap;
+    }
+
+    /* Classic 50%/50% Translate Centering: Works on EVERY iOS/iPadOS since iPad 1 */
+    .numeral-center {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      -webkit-transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      pointer-events: none;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .numeral {
+      font-family: "Impact", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+      font-weight: 900;
+      color: #f8f8fa;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+
+    .num-2digit {
+      display: inline-block;
+      -webkit-transform: scaleX(0.84);
+      transform: scaleX(0.84);
+    }
+
+    .num-1digit {
+      display: inline-block;
+      -webkit-transform: scaleX(0.92);
+      transform: scaleX(0.92);
+    }
+
+    .card-down-zone {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 40px;
+      line-height: 40px;
+      text-align: center;
+      background-color: #17171d;
+      border-top: 1px solid #2a2a33;
+      font-size: 13px;
+      font-weight: 800;
+      color: #9ca3af;
+      z-index: 7;
+    }
+
+    .card-down-zone:active {
+      background-color: #272732;
+    }
+
+    .set-down-zone {
+      height: 28px;
+      line-height: 28px;
+      font-size: 12px;
+    }
+
+    /* Serve Badges & Header Controls */
+    .serve-badge {
+      -webkit-appearance: none;
+      appearance: none;
+      background-color: #9be000;
+      color: #0f1402;
+      border: 1px solid #9be000;
+      font-size: 13px;
+      font-weight: 900;
+      height: 28px;
+      line-height: 26px;
+      padding: 0 14px;
+      border-radius: 999px;
+      display: inline-block;
+      vertical-align: middle;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .serve-badge-inactive {
+      background-color: #23232a;
+      color: #a1a1aa;
+      border-color: #3f3f4a;
+    }
+
+    .mini-icon-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1px solid #383842;
+      background-color: #25252d;
+      color: #e4e4e7;
+      font-size: 12px;
+      font-weight: 700;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: -webkit-inline-flex;
+      display: inline-flex;
+      -webkit-align-items: center;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .rule-caption {
+      font-size: 11px;
+      font-weight: 800;
+      color: #9ca3af;
+      white-space: nowrap;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .rule-caption-alert {
+      background-color: #fde047;
+      color: #111111;
+      font-weight: 900;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 4px;
+    }
+    .dot-gray { background-color: #6b7280; }
+    .dot-lime { background-color: #9be000; }
+    .dot-amber { background-color: #fbbf24; }
+
+    /* Center Floating Pre-Match Controls & Bottom andro Logo */
+    .handicap-float-pill {
+      position: absolute;
+      left: 36.8%;
+      width: 26.4%;
+      bottom: 84px;
+      z-index: 25;
+      text-align: center;
+    }
+
+    .handicap-pill-inner {
+      display: inline-block;
+      background-color: #0a0a0e;
+      border: 1px solid #34343e;
+      padding: 5px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.85);
+    }
+
+    .serve-pick-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background-color: transparent;
+      color: #a1a1aa;
+    }
+
+    .serve-pick-btn-active {
+      background-color: #9be000;
+      color: #0f1402;
+    }
+
+    .serve-toss-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 8px;
+      margin: 0 2px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background-color: #272730;
+      color: #fcd34d;
+    }
+
+    .set-win-box {
+      position: absolute;
+      left: 36.8%;
+      width: 26.4%;
+      bottom: 76px;
+      z-index: 35;
+      padding: 10px 8px;
+      border-radius: 12px;
+      background-color: #0a0a0e;
+      border: 2px solid #9be000;
+      text-align: center;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.9);
+    }
+
+    .andro-logo-btn {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      border: none;
+      position: absolute;
+      left: 37.8%;
+      width: 24.4%;
+      bottom: 14px;
+      height: 54px;
+      z-index: 20;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .andro-logo-svg {
+      height: 42px;
+      max-width: 92%;
+      width: auto;
+    }
+
+    /* Modals */
+    .btn {
+      -webkit-appearance: none;
+      appearance: none;
+      border: 1px solid #383844;
+      background-color: #23242c;
+      color: #f8f8fa;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-block;
+      margin: 2px;
+      vertical-align: middle;
+    }
+
+    .btn-pill { border-radius: 999px; }
+    .btn-lime {
+      background-color: #9be000;
+      color: #0f1402;
+      border-color: #9be000;
+      font-weight: 900;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background-color: rgba(0, 0, 0, 0.8);
+      z-index: 100;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .modal-card {
+      position: relative;
+      margin: 30px auto;
+      background-color: #181920;
+      border: 1px solid #343542;
+      border-radius: 16px;
+      max-width: 560px;
+      width: 100%;
+      padding: 18px;
+      color: #f8f8fa;
+    }
+
+    .field-group { margin-bottom: 10px; }
+    .field-group label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #e4e4e7; }
+    .field-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #383946;
+      background-color: #0c0d12;
+      color: #ffffff;
+      font-size: 13px;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    @-webkit-keyframes flipUpAnim {
+      0% { -webkit-transform: perspective(1000px) rotateX(0deg); }
+      45% { -webkit-transform: perspective(1000px) rotateX(26deg); }
+      100% { -webkit-transform: perspective(1000px) rotateX(0deg); }
+    }
+    @keyframes flipUpAnim {
+      0% { transform: perspective(1000px) rotateX(0deg); }
+      45% { transform: perspective(1000px) rotateX(26deg); }
+      100% { transform: perspective(1000px) rotateX(0deg); }
+    }
+    @-webkit-keyframes flipDownAnim {
+      0% { -webkit-transform: perspective(1000px) rotateX(0deg); }
+      45% { -webkit-transform: perspective(1000px) rotateX(-20deg); }
+      100% { -webkit-transform: perspective(1000px) rotateX(0deg); }
+    }
+    @keyframes flipDownAnim {
+      0% { transform: perspective(1000px) rotateX(0deg); }
+      45% { transform: perspective(1000px) rotateX(-20deg); }
+      100% { transform: perspective(1000px) rotateX(0deg); }
+    }
+    .animate-flip-up { -webkit-animation: flipUpAnim 0.23s ease-out; animation: flipUpAnim 0.23s ease-out; }
+    .animate-flip-down { -webkit-animation: flipDownAnim 0.21s ease-out; animation: flipDownAnim 0.21s ease-out; }
+
+    .winner-highlight {
+      border: 3px solid #9be000 !important;
+      box-shadow: 0 0 36px rgba(155, 224, 0, 0.65) !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Visible ONLY in Google Drive / Files static preview where JS is disabled -->
+  <div id="staticPreviewNotice">
+    ⚠️ 구글 드라이브/파일 앱의 '문서 미리보기' 화면입니다 (터치·배경 작동 불가).<br/>
+    폴더 안의 [아이패드_사파리_주소창_바로붙여넣기.txt]를 복사해 Safari 주소창에 붙여넣어 실행해 주세요!
+  </div>
+
+  <canvas id="fireworksCanvas"></canvas>
+
+  <div class="board-root">
+    <!-- Vector Dark Backdrop (Never stripped by WebKit economy/preview modes) -->
+    <svg class="svg-bg" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" fill="#0d0d10" />
+    </svg>
+
+    <!-- Top Spiral Wire Binding -->
+    <div class="spiral-strip" aria-hidden="true">
+      <table class="spiral-table"><tr id="spiralRingsRow"></tr></table>
+    </div>
+
+    <!-- Main Scoreboard Surface -->
+    <main class="andro-board">
+      <svg class="svg-bg" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" fill="#1b1b20" />
+      </svg>
+
+      <!-- 3 Fixed 34px Column Headers -->
+      <div class="header-left">
+        <button id="serveLeftBadge" type="button" class="serve-badge">🏓 서브</button>
+      </div>
+
+      <div class="header-center">
+        <button id="undoQuickBtn" type="button" class="mini-icon-btn">↩ 취소</button>
+        <span id="ruleCaption" class="rule-caption">SETS (11점)</span>
+        <div>
+          <button id="fullscreenBtn" type="button" class="mini-icon-btn" style="margin-right:3px;">⛶</button>
+          <button id="menuOpenBtn" type="button" class="mini-icon-btn">
+            <span id="syncDot" class="dot dot-gray"></span><span>⚙️</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button id="serveRightBadge" type="button" class="serve-badge serve-badge-inactive">🏓 서브 선택</button>
+      </div>
+
+      <!-- 1. Left Large Point Card -->
+      <div id="cardPointLeft" class="flip-card card-point-left">
+        <svg class="svg-bg" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" fill="#101014" />
+        </svg>
+        <div class="punch-holes"><table class="punch-table"><tr id="holesPointLeft"></tr></table></div>
+        <div id="pointLeftUp" class="card-up-zone">
+          <div class="card-overlay-top">
+            <span id="handiLeftBadge" class="handi-badge invisible" style="float:left;">핸디 +0</span>
+            <span id="hintLeft" class="card-hint" style="float:right;">터치 핸디 +1</span>
+          </div>
+          <div class="numeral-center">
+            <div id="scoreLeftVal" class="numeral" style="font-size:210px;"><span class="num-1digit">0</span></div>
+          </div>
+        </div>
+        <div id="pointLeftDown" class="card-down-zone">▼ −1</div>
+      </div>
+
+      <!-- 2. Center Left Set Card -->
+      <div id="cardSetLeft" class="flip-card card-set-left">
+        <svg class="svg-bg" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" fill="#101014" />
+        </svg>
+        <div class="punch-holes"><table class="punch-table"><tr id="holesSetLeft"></tr></table></div>
+        <div id="setLeftUp" class="card-up-zone set-up-zone">
+          <div class="numeral-center">
+            <div id="setLeftVal" class="numeral" style="font-size:110px;">0</div>
+          </div>
+        </div>
+        <div id="setLeftDown" class="card-down-zone set-down-zone">−1</div>
+      </div>
+
+      <!-- 3. Center Right Set Card -->
+      <div id="cardSetRight" class="flip-card card-set-right">
+        <svg class="svg-bg" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" fill="#101014" />
+        </svg>
+        <div class="punch-holes"><table class="punch-table"><tr id="holesSetRight"></tr></table></div>
+        <div id="setRightUp" class="card-up-zone set-up-zone">
+          <div class="numeral-center">
+            <div id="setRightVal" class="numeral" style="font-size:110px;">0</div>
+          </div>
+        </div>
+        <div id="setRightDown" class="card-down-zone set-down-zone">−1</div>
+      </div>
+
+      <!-- Center Pre-Match Serve Picker & Handicap Start Overlay -->
+      <div id="handicapFloatPill" class="handicap-float-pill">
+        <div class="handicap-pill-inner">
+          <button id="pickServeLeftBtn" type="button" class="serve-pick-btn serve-pick-btn-active">◀ 좌측 서브</button>
+          <button id="tossServeBtn" type="button" class="serve-toss-btn">🎲 추첨</button>
+          <button id="pickServeRightBtn" type="button" class="serve-pick-btn">우측 서브 ▶</button>
+        </div><br/>
+        <div class="handicap-pill-inner" style="margin-bottom:0;">
+          <button id="startMatchBtn" type="button" class="btn btn-pill btn-lime" style="padding:6px 12px;">
+            핸디 확정 &amp; 시작 ▶
+          </button>
+          <button id="zeroHandicapBtn" type="button" class="btn btn-pill" style="padding:6px 9px;" title="핸디캡 0:0 초기화">
+            0:0 리셋
+          </button>
+        </div>
+      </div>
+
+      <!-- Center Set Win Box -->
+      <div id="setWinBox" class="set-win-box hidden">
+        <div id="setWinTitle" style="font-size:13px;font-weight:800;color:#bef264;margin-bottom:6px;">🎉 세트 승리!</div>
+        <div>
+          <button id="nextSetSwapBtn" type="button" class="btn btn-lime">다음 세트 (코트 교대)</button>
+          <button id="nextSetKeepBtn" type="button" class="btn">코트 유지</button>
+          <button id="replayFireworksBtn" type="button" class="btn">🎆 폭죽</button>
+        </div>
+      </div>
+
+      <!-- Center Bottom andro Logo -->
+      <button id="androLogoBtn" type="button" class="andro-logo-btn" title="터치하여 메뉴 열기">
+        <svg viewBox="0 0 370 78" class="andro-logo-svg" aria-label="andro">
+          <path fill="#F4F4F6" fill-rule="evenodd" clip-rule="evenodd"
+            d="M14 18C14 13.58 17.58 10 22 10H54C63.94 10 71 17.06 71 27V66H57V60.5C53.6 64.2 48.6 66 42.5 66H26C16.61 66 10 59.8 10 50.5V46.5C10 37.2 16.61 31 26 31H57V27C57 22.58 53.8 20 49 20H18C15.79 20 14 18.21 14 18ZM27.5 41C23.36 41 21 43.36 21 47.5V49.5C21 53.64 23.36 56 27.5 56H45.5C52.2 56 57 52.2 57 46V41H27.5Z"/>
+          <path fill="#F4F4F6"
+            d="M84 10H98V16.2C101.8 12.1 107.4 10 114.5 10H127C138.05 10 145 16.95 145 28V66H131V29.5C131 23.4 127.8 20.5 121.5 20.5H108.5C101.8 20.5 98 24.1 98 30.8V66H84V10Z"/>
+          <path fill="#F4F4F6" fill-rule="evenodd" clip-rule="evenodd"
+            d="M206 2H220V66H206V60.2C202.2 64.1 196.8 66 190 66H177C165.4 66 158 58.6 158 47V29C158 17.4 165.4 10 177 10H190C196.8 10 202.2 11.9 206 15.8V2ZM179.5 20.5C174.1 20.5 171.5 23.3 171.5 28.8V47.2C171.5 52.7 174.1 55.5 179.5 55.5H194.5C201.4 55.5 206 51.6 206 44.8V31.2C206 24.4 201.4 20.5 194.5 20.5H179.5Z"/>
+          <path fill="#F4F4F6"
+            d="M234 27C234 16.8 241.2 10 252 10H278V21H255C249.9 21 248 23.1 248 28.2V66H234V27Z"/>
+          <path fill="#F4F4F6" fill-rule="evenodd" clip-rule="evenodd"
+            d="M306 10H336C348.15 10 356 17.85 356 30V46C356 58.15 348.15 66 336 66H306C293.85 66 286 58.15 286 46V30C286 17.85 293.85 10 306 10ZM308 21C302.4 21 299.5 23.9 299.5 29.5V46.5C299.5 52.1 302.4 55 308 55H334C339.6 55 342.5 52.1 342.5 46.5V29.5C342.5 23.9 339.6 21 334 21H308Z"/>
+        </svg>
+      </button>
+
+      <!-- 4. Right Large Point Card -->
+      <div id="cardPointRight" class="flip-card card-point-right">
+        <svg class="svg-bg" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" fill="#101014" />
+        </svg>
+        <div class="punch-holes"><table class="punch-table"><tr id="holesPointRight"></tr></table></div>
+        <div id="pointRightUp" class="card-up-zone">
+          <div class="card-overlay-top">
+            <span id="hintRight" class="card-hint" style="float:left;">터치 핸디 +1</span>
+            <span id="handiRightBadge" class="handi-badge invisible" style="float:right;">핸디 +0</span>
+          </div>
+          <div class="numeral-center">
+            <div id="scoreRightVal" class="numeral" style="font-size:210px;"><span class="num-1digit">0</span></div>
+          </div>
+        </div>
+        <div id="pointRightDown" class="card-down-zone">▼ −1</div>
+      </div>
+    </main>
+
+    <div class="andro-tray"></div>
+  </div>
+
+  <!-- Controls Modal -->
+  <div id="controlsModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="overflow:hidden;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #32333f;">
+        <h2 style="font-size:15px;float:left;line-height:30px;">⚙️ 스코어보드 컨트롤 &amp; 설정</h2>
+        <button id="controlsCloseBtn" type="button" class="btn" style="float:right;">✕ 닫기</button>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <button id="modeToggleBtn" type="button" class="btn">
+          <span id="modeDot" class="dot dot-amber"></span>
+          <span id="modeLabel">핸디 확정 &amp; 경기 시작하기</span>
+        </button>
+        <button id="serveSwapBtn" type="button" class="btn">🏓 첫 서브 교대</button>
+        <button id="courtSwapBtn" type="button" class="btn">⇄ 코트 체인지</button>
+        <button id="undoBtn" type="button" class="btn">↩ 직전 취소</button>
+        <button id="soundBtn" type="button" class="btn">🔊 빵파레·효과음 ON</button>
+        <button id="voiceBtn" type="button" class="btn">🗣 음성심판 OFF</button>
+        <button id="resetBtn" type="button" class="btn" style="border-color:#f43f5e;color:#fda4af;">초기화</button>
+      </div>
+
+      <div style="overflow:hidden;padding-top:10px;border-top:1px solid #32333f;margin-bottom:12px;">
+        <label style="font-size:12px;color:#d4d4d8;cursor:pointer;float:left;line-height:32px;">
+          <input id="keepHandicapInput" type="checkbox" checked /> 매 세트 핸디 자동 유지
+        </label>
+        <div style="float:right;">
+          <button id="testLeftFireworkBtn" type="button" class="btn">🎆 좌측 폭죽</button>
+          <button id="testRightFireworkBtn" type="button" class="btn">🎆 우측 폭죽</button>
+        </div>
+      </div>
+
+      <div style="text-align:right;padding-top:10px;border-top:1px solid #32333f;">
+        <button id="syncOpenBtn" type="button" class="btn btn-lime">⌚ 갤럭시 S24 + 액티브 맥스 연동 설정</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Watch Sync Modal -->
+  <div id="syncModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="overflow:hidden;margin-bottom:8px;">
+        <h2 style="font-size:15px;float:left;line-height:30px;">⌚ 무(無)PC 갤럭시 S24 + 액티브 맥스 연동</h2>
+        <button id="syncCloseBtn" type="button" class="btn" style="float:right;">✕</button>
+      </div>
+      <div style="overflow:hidden;">
+        <div class="field-group" style="width:48%;float:left;">
+          <label for="roomCodeInput">방 코드 (전용 번호)</label>
+          <input id="roomCodeInput" class="field-input" type="text" value="andro-8426" />
+        </div>
+        <div class="field-group" style="width:48%;float:right;">
+          <label for="targetScoreSelect">세트 점수 / 선승</label>
+          <select id="targetScoreSelect" class="field-input">
+            <option value="11-3" selected>11점제 · 5판 3선승</option>
+            <option value="11-2">11점제 · 3판 2선승</option>
+            <option value="21-2">21점제 · 3판 2선승</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-group">
+        <label for="serverUrlInput">실시간 중계 채널</label>
+        <input id="serverUrlInput" class="field-input" type="url" value="https://ntfy.sh" />
+      </div>
+      <div style="padding:10px;border-radius:10px;background-color:#0c0d12;border:1px solid #2d2e3a;margin-bottom:10px;font-size:12px;line-height:1.5;">
+        <div style="font-weight:800;color:#bef264;margin-bottom:4px;">📱 워치 / 리모컨 등록용 URL</div>
+        <div id="webhookBox" style="font-family:monospace;word-break:break-all;color:#f3f4f6;"></div>
+      </div>
+      <div style="overflow:hidden;">
+        <span id="syncStatusText" style="font-size:12px;color:#a1a1aa;float:left;line-height:34px;">연결 대기 중</span>
+        <div style="float:right;">
+          <button id="syncDisconnectBtn" type="button" class="btn">연결 해제</button>
+          <button id="syncSaveConnectBtn" type="button" class="btn btn-lime">저장 &amp; 연동 시작</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Immediately hide static preview warning when running in a real JS-enabled browser
+      var noticeEl = document.getElementById('staticPreviewNotice');
+      if (noticeEl) noticeEl.style.display = 'none';
+
+      // Safe storage wrapper (never crashes on file://, data:, private Safari, or WebViews)
+      var memStore = {};
+      function safeGet(key, fallback) {
+        try {
+          var v = window.localStorage.getItem(key);
+          return v !== null ? v : fallback;
+        } catch (e) {
+          return memStore.hasOwnProperty(key) ? memStore[key] : fallback;
+        }
+      }
+      function safeSet(key, val) {
+        memStore[key] = val;
+        try { window.localStorage.setItem(key, val); } catch (e) {}
+      }
+      function safeRemove(key) {
+        delete memStore[key];
+        try { window.localStorage.removeItem(key); } catch (e) {}
+      }
+
+      // Build Spiral Rings & Punch Holes using ultra-compatible table cells
+      var ringsRow = document.getElementById('spiralRingsRow');
+      if (ringsRow) {
+        var rHtml = '';
+        for (var i = 0; i < 28; i++) {
+          rHtml += '<td><span class="ring-wire"></span><span class="ring-wire"></span></td>';
+        }
+        ringsRow.innerHTML = rHtml;
+      }
+
+      var holeCfg = [['holesPointLeft', 7], ['holesSetLeft', 4], ['holesSetRight', 4], ['holesPointRight', 7]];
+      for (var c = 0; c < holeCfg.length; c++) {
+        var tr = document.getElementById(holeCfg[c][0]);
+        if (tr) {
+          var hHtml = '';
+          for (var j = 0; j < holeCfg[c][1]; j++) {
+            hHtml += '<td><span class="punch-hole"></span></td>';
+          }
+          tr.innerHTML = hHtml;
+        }
+      }
+
+      // Dynamic Pixel Font-Size Calculator: Guarantees zero numeral clipping in Landscape & Portrait
+      function fitNumerals() {
+        var pZone = document.getElementById('pointLeftUp');
+        var sZone = document.getElementById('setLeftUp');
+        if (pZone && pZone.clientWidth > 0 && pZone.clientHeight > 0) {
+          var pSize = Math.floor(Math.min(pZone.clientHeight * 0.56, pZone.clientWidth * 0.64));
+          pSize = Math.max(80, Math.min(300, pSize));
+          document.getElementById('scoreLeftVal').style.fontSize = pSize + 'px';
+          document.getElementById('scoreRightVal').style.fontSize = pSize + 'px';
+        }
+        if (sZone && sZone.clientWidth > 0 && sZone.clientHeight > 0) {
+          var sSize = Math.floor(Math.min(sZone.clientHeight * 0.54, sZone.clientWidth * 0.72));
+          sSize = Math.max(46, Math.min(155, sSize));
+          document.getElementById('setLeftVal').style.fontSize = sSize + 'px';
+          document.getElementById('setRightVal').style.fontSize = sSize + 'px';
+        }
+      }
+
+      // Web Audio Engine
+      var audioCtx = null;
+      var soundOn = true;
+      var voiceOn = false;
+
+      function unlockAudio() {
+        if (!soundOn) return null;
+        try {
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        } catch (e) {}
+        return audioCtx;
+      }
+
+      function playFlip(isUp) {
+        var ctx = unlockAudio();
+        if (!ctx) return;
+        try {
+          var now = ctx.currentTime;
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(isUp ? 310 : 230, now);
+          osc.frequency.exponentialRampToValueAtTime(isUp ? 610 : 145, now + 0.055);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.075);
+        } catch (e) {}
+      }
+
+      function playPop(delay) {
+        var ctx = unlockAudio();
+        if (!ctx) return;
+        try {
+          var start = ctx.currentTime + (delay || 0);
+          var len = Math.floor(ctx.sampleRate * 0.14);
+          var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          var ch = buf.getChannelData(0);
+          for (var k = 0; k < len; k++) {
+            ch[k] = (Math.random() * 2 - 1) * Math.exp(-k / (ctx.sampleRate * 0.035));
+          }
+          var src = ctx.createBufferSource();
+          src.buffer = buf;
+          var bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1000 + Math.random() * 650, start);
+          var g = ctx.createGain();
+          g.gain.setValueAtTime(0.25, start);
+          g.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(ctx.destination);
+          src.start(start);
+        } catch (e) {}
+      }
+
+      function playBrassVoice(ctx, freq, start, dur, vol) {
+        try {
+          var o1 = ctx.createOscillator();
+          var o2 = ctx.createOscillator();
+          var lp = ctx.createBiquadFilter();
+          var g = ctx.createGain();
+          o1.type = 'sawtooth';
+          o2.type = 'triangle';
+          o1.frequency.setValueAtTime(freq, start);
+          o2.frequency.setValueAtTime(freq * 1.003, start);
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(freq * 1.5, start);
+          lp.frequency.exponentialRampToValueAtTime(freq * 4.8, start + 0.05);
+          lp.frequency.exponentialRampToValueAtTime(freq * 2.5, start + dur);
+          g.gain.setValueAtTime(0.001, start);
+          g.gain.linearRampToValueAtTime(vol, start + 0.025);
+          g.gain.setValueAtTime(vol * 0.88, start + Math.max(0.03, dur - 0.06));
+          g.gain.exponentialRampToValueAtTime(0.0008, start + dur + 0.05);
+          o1.connect(lp);
+          o2.connect(lp);
+          lp.connect(g);
+          g.connect(ctx.destination);
+          o1.start(start);
+          o2.start(start);
+          o1.stop(start + dur + 0.06);
+          o2.stop(start + dur + 0.06);
+        } catch (e) {}
+      }
+
+      function playFanfare(isMatchWin) {
+        var ctx = unlockAudio();
+        if (!ctx) return;
+        var t = ctx.currentTime + 0.02;
+        var hold = isMatchWin ? 1.2 : 0.85;
+        var notes = [
+          [392.00, 0.00, 0.11, 0.16],
+          [523.25, 0.12, 0.11, 0.17],
+          [659.25, 0.24, 0.11, 0.18],
+          [783.99, 0.36, 0.24, 0.20],
+          [659.25, 0.63, 0.12, 0.17],
+          [523.25, 0.78, hold, 0.15],
+          [659.25, 0.78, hold, 0.15],
+          [783.99, 0.78, hold, 0.16],
+          [1046.50, 0.78, hold, 0.18]
+        ];
+        for (var n = 0; n < notes.length; n++) {
+          playBrassVoice(ctx, notes[n][0], t + notes[n][1], notes[n][2], notes[n][3]);
+        }
+        playPop(0.05);
+        playPop(0.38);
+        playPop(0.78);
+        playPop(1.15);
+      }
+
+      function speakScore(customText) {
+        if (!voiceOn || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          var utter = new SpeechSynthesisUtterance(customText || (state.scoreLeft + ' 대 ' + state.scoreRight));
+          utter.lang = 'ko-KR';
+          utter.rate = 1.1;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {}
+      }
+
+      // Directional Winner Fireworks
+      var canvas = document.getElementById('fireworksCanvas');
+      var fctx = canvas.getContext('2d');
+      var particles = [];
+      var animFrame = null;
+
+      function resizeAll() {
+        canvas.width = window.innerWidth || document.documentElement.clientWidth || 1024;
+        canvas.height = window.innerHeight || document.documentElement.clientHeight || 768;
+        fitNumerals();
+      }
+      window.addEventListener('resize', resizeAll);
+      window.addEventListener('orientationchange', function () { setTimeout(resizeAll, 150); });
+
+      function burstAt(x, y) {
+        var colors = ['#9be000', '#fde047', '#ffffff', '#38bdf8', '#fb7185', '#f97316'];
+        for (var p = 0; p < 62; p++) {
+          var ang = (Math.PI * 2 * p) / 62 + (Math.random() - 0.5) * 0.24;
+          var spd = 2.5 + Math.random() * 8.0;
+          var confetti = p % 3 === 0;
+          particles.push({
+            x: x, y: y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - (1.2 + Math.random() * 1.8),
+            g: confetti ? 0.09 : 0.13,
+            drag: confetti ? 0.975 : 0.96,
+            a: 1,
+            decay: 0.012 + Math.random() * 0.013,
+            sz: confetti ? 5 + Math.random() * 4 : 2.6 + Math.random() * 2.8,
+            c: colors[Math.floor(Math.random() * colors.length)],
+            confetti: confetti,
+            rot: Math.random() * 6.28,
+            vr: (Math.random() - 0.5) * 0.25
+          });
+        }
+      }
+
+      function renderFireworks() {
+        fctx.clearRect(0, 0, canvas.width, canvas.height);
+        var alive = [];
+        for (var idx = 0; idx < particles.length; idx++) {
+          var pt = particles[idx];
+          pt.vx *= pt.drag;
+          pt.vy = pt.vy * pt.drag + pt.g;
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.rot += pt.vr;
+          pt.a -= pt.decay;
+          if (pt.a <= 0.02) continue;
+          alive.push(pt);
+          fctx.save();
+          fctx.globalAlpha = pt.a;
+          fctx.fillStyle = pt.c;
+          if (pt.confetti) {
+            fctx.translate(pt.x, pt.y);
+            fctx.rotate(pt.rot);
+            fctx.fillRect(-pt.sz / 2, -pt.sz / 3, pt.sz, pt.sz * 0.66);
+          } else {
+            fctx.beginPath();
+            fctx.arc(pt.x, pt.y, pt.sz, 0, Math.PI * 2);
+            fctx.fill();
+          }
+          fctx.restore();
+        }
+        particles = alive;
+        if (particles.length > 0) animFrame = requestAnimationFrame(renderFireworks);
+        else { animFrame = null; fctx.clearRect(0, 0, canvas.width, canvas.height); }
+      }
+
+      function launchWinnerFireworks(side, count) {
+        resizeAll();
+        var card = document.getElementById(side === 'left' ? 'cardPointLeft' : 'cardPointRight');
+        var rect = card.getBoundingClientRect();
+        var total = count || 5;
+        for (var b = 0; b < total; b++) {
+          (function (step) {
+            setTimeout(function () {
+              var rx = rect.left + rect.width * (0.15 + Math.random() * 0.7);
+              var ry = Math.max(45, rect.top + rect.height * (0.08 + Math.random() * 0.55));
+              burstAt(rx, ry);
+              if (step > 0) playPop(0);
+              if (!animFrame) renderFireworks();
+            }, step * 310);
+          })(b);
+        }
+      }
+
+      // Scoreboard State
+      var state = {
+        scoreLeft: 0,
+        scoreRight: 0,
+        setsLeft: 0,
+        setsRight: 0,
+        handicapLeft: 0,
+        handicapRight: 0,
+        keepHandicap: true,
+        isHandicapSetup: true,
+        firstServer: 'left',
+        targetPoints: 11,
+        setsToWin: 3,
+        setFinished: false,
+        setWinner: null,
+        history: []
+      };
+
+      function saveHistory() {
+        state.history.push({
+          scoreLeft: state.scoreLeft,
+          scoreRight: state.scoreRight,
+          setsLeft: state.setsLeft,
+          setsRight: state.setsRight,
+          handicapLeft: state.handicapLeft,
+          handicapRight: state.handicapRight,
+          isHandicapSetup: state.isHandicapSetup,
+          firstServer: state.firstServer,
+          setFinished: state.setFinished,
+          setWinner: state.setWinner
+        });
+        if (state.history.length > 60) state.history.shift();
+      }
+
+      function currentServer() {
+        var playedL = Math.max(0, state.scoreLeft - state.handicapLeft);
+        var playedR = Math.max(0, state.scoreRight - state.handicapRight);
+        var total = playedL + playedR;
+        var deuce = state.scoreLeft >= state.targetPoints - 1 && state.scoreRight >= state.targetPoints - 1;
+        var turn = deuce ? (total % 2) : (Math.floor(total / 2) % 2);
+        return state.firstServer === 'left'
+          ? (turn === 0 ? 'left' : 'right')
+          : (turn === 0 ? 'right' : 'left');
+      }
+
+      function animateFlip(id, isUp) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('animate-flip-up', 'animate-flip-down');
+        void el.offsetWidth;
+        el.classList.add(isUp ? 'animate-flip-up' : 'animate-flip-down');
+      }
+
+      function evaluateSetWin() {
+        var sL = state.scoreLeft;
+        var sR = state.scoreRight;
+        var t = state.targetPoints;
+        var winner = null;
+        if (sL >= t && sL - sR >= 2) winner = 'left';
+        else if (sR >= t && sR - sL >= 2) winner = 'right';
+
+        if (winner && !state.setFinished) {
+          state.setFinished = true;
+          state.setWinner = winner;
+          if (winner === 'left') { state.setsLeft += 1; animateFlip('cardSetLeft', true); }
+          else { state.setsRight += 1; animateFlip('cardSetRight', true); }
+          var matchWon = (winner === 'left' ? state.setsLeft : state.setsRight) >= state.setsToWin;
+          launchWinnerFireworks(winner, matchWon ? 8 : 5);
+          playFanfare(matchWon);
+          speakScore(matchWon ? '매치 승리!' : '세트 승리!');
+        } else if (!winner && state.setFinished) {
+          state.setFinished = false;
+          state.setWinner = null;
+        }
+      }
+
+      function changePoint(side, delta) {
+        unlockAudio();
+        if (state.setFinished && delta > 0) return;
+        saveHistory();
+
+        if (state.isHandicapSetup) {
+          if (side === 'left') {
+            var nl = Math.max(0, Math.min(state.targetPoints - 1, state.handicapLeft + delta));
+            if (nl === state.handicapLeft) return;
+            state.handicapLeft = nl;
+            state.scoreLeft = nl;
+            animateFlip('cardPointLeft', delta > 0);
+          } else {
+            var nr = Math.max(0, Math.min(state.targetPoints - 1, state.handicapRight + delta));
+            if (nr === state.handicapRight) return;
+            state.handicapRight = nr;
+            state.scoreRight = nr;
+            animateFlip('cardPointRight', delta > 0);
+          }
+          playFlip(delta > 0);
+          render();
+          return;
+        }
+
+        if (side === 'left') {
+          var nextL = Math.max(0, state.scoreLeft + delta);
+          if (nextL === state.scoreLeft) return;
+          if (state.setFinished && state.setWinner === 'left' && delta < 0) {
+            state.setsLeft = Math.max(0, state.setsLeft - 1);
+            state.setFinished = false;
+            state.setWinner = null;
+          }
+          state.scoreLeft = nextL;
+          animateFlip('cardPointLeft', delta > 0);
+        } else {
+          var nextR = Math.max(0, state.scoreRight + delta);
+          if (nextR === state.scoreRight) return;
+          if (state.setFinished && state.setWinner === 'right' && delta < 0) {
+            state.setsRight = Math.max(0, state.setsRight - 1);
+            state.setFinished = false;
+            state.setWinner = null;
+          }
+          state.scoreRight = nextR;
+          animateFlip('cardPointRight', delta > 0);
+        }
+
+        playFlip(delta > 0);
+        evaluateSetWin();
+        if (!state.setFinished && delta > 0) speakScore();
+        render();
+      }
+
+      function changeSet(side, delta) {
+        unlockAudio();
+        saveHistory();
+        if (side === 'left') {
+          state.setsLeft = Math.max(0, Math.min(9, state.setsLeft + delta));
+          animateFlip('cardSetLeft', delta > 0);
+        } else {
+          state.setsRight = Math.max(0, Math.min(9, state.setsRight + delta));
+          animateFlip('cardSetRight', delta > 0);
+        }
+        playFlip(delta > 0);
+        render();
+      }
+
+      function beginNextSet(swapCourt) {
+        unlockAudio();
+        saveHistory();
+        if (swapCourt) {
+          var tmpS = state.setsLeft; state.setsLeft = state.setsRight; state.setsRight = tmpS;
+          var tmpH = state.handicapLeft; state.handicapLeft = state.handicapRight; state.handicapRight = tmpH;
+        } else {
+          state.firstServer = state.firstServer === 'left' ? 'right' : 'left';
+        }
+        if (!state.keepHandicap) {
+          state.handicapLeft = 0;
+          state.handicapRight = 0;
+        }
+        state.scoreLeft = state.handicapLeft;
+        state.scoreRight = state.handicapRight;
+        state.setFinished = false;
+        state.setWinner = null;
+        state.isHandicapSetup = false;
+        animateFlip('cardPointLeft', true);
+        animateFlip('cardPointRight', true);
+        playFlip(true);
+        render();
+      }
+
+      function swapCourtsNow() {
+        unlockAudio();
+        saveHistory();
+        var tmpP = state.scoreLeft; state.scoreLeft = state.scoreRight; state.scoreRight = tmpP;
+        var tmpS = state.setsLeft; state.setsLeft = state.setsRight; state.setsRight = tmpS;
+        var tmpH = state.handicapLeft; state.handicapLeft = state.handicapRight; state.handicapRight = tmpH;
+        state.firstServer = state.firstServer === 'left' ? 'right' : 'left';
+        if (state.setWinner) state.setWinner = state.setWinner === 'left' ? 'right' : 'left';
+        animateFlip('cardPointLeft', true);
+        animateFlip('cardPointRight', true);
+        playFlip(true);
+        render();
+      }
+
+      function undo() {
+        unlockAudio();
+        if (!state.history.length) return;
+        var prev = state.history.pop();
+        for (var key in prev) {
+          if (prev.hasOwnProperty(key)) state[key] = prev[key];
+        }
+        playFlip(false);
+        render();
+      }
+
+      function selectServer(targetSide, allowToggleIfSame) {
+        unlockAudio();
+        var cur = currentServer();
+        if (cur !== targetSide || allowToggleIfSame) {
+          saveHistory();
+          state.firstServer = state.firstServer === 'left' ? 'right' : 'left';
+        }
+        playFlip(true);
+        render();
+      }
+
+      var tossRunning = false;
+      function tossRandomServer() {
+        if (tossRunning) return;
+        unlockAudio();
+        tossRunning = true;
+        var totalFlips = 7 + Math.floor(Math.random() * 2);
+        var step = 0;
+        function tick() {
+          state.firstServer = state.firstServer === 'left' ? 'right' : 'left';
+          playFlip(step % 2 === 0);
+          render();
+          step++;
+          if (step < totalFlips) setTimeout(tick, 85 + step * 18);
+          else tossRunning = false;
+        }
+        saveHistory();
+        tick();
+      }
+
+      function renderNumeral(n) {
+        var s = String(n);
+        return '<span class="' + (s.length >= 2 ? 'num-2digit' : 'num-1digit') + '">' + s + '</span>';
+      }
+
+      function applyServeBadgeState(el, isActive) {
+        if (!el) return;
+        if (isActive) el.classList.remove('serve-badge-inactive');
+        else el.classList.add('serve-badge-inactive');
+        el.textContent = isActive ? '🏓 서브' : '🏓 서브 선택';
+      }
+
+      function render() {
+        document.getElementById('scoreLeftVal').innerHTML = renderNumeral(state.scoreLeft);
+        document.getElementById('scoreRightVal').innerHTML = renderNumeral(state.scoreRight);
+        document.getElementById('setLeftVal').textContent = state.setsLeft;
+        document.getElementById('setRightVal').textContent = state.setsRight;
+
+        var hl = document.getElementById('handiLeftBadge');
+        var hr = document.getElementById('handiRightBadge');
+        hl.textContent = '핸디 +' + state.handicapLeft;
+        hr.textContent = '핸디 +' + state.handicapRight;
+        hl.classList.toggle('invisible', state.handicapLeft === 0);
+        hr.classList.toggle('invisible', state.handicapRight === 0);
+
+        document.getElementById('modeDot').className = 'dot ' + (state.isHandicapSetup ? 'dot-amber' : 'dot-lime');
+        document.getElementById('modeLabel').textContent = state.isHandicapSetup
+          ? '핸디 확정 & 경기 시작하기'
+          : '핸디캡 조절 모드로 전환';
+
+        var floatPill = document.getElementById('handicapFloatPill');
+        floatPill.classList.toggle('invisible', !state.isHandicapSetup);
+        floatPill.style.pointerEvents = state.isHandicapSetup ? 'auto' : 'none';
+        document.getElementById('hintLeft').classList.toggle('invisible', !state.isHandicapSetup);
+        document.getElementById('hintRight').classList.toggle('invisible', !state.isHandicapSetup);
+
+        var srv = currentServer();
+        applyServeBadgeState(document.getElementById('serveLeftBadge'), srv === 'left');
+        applyServeBadgeState(document.getElementById('serveRightBadge'), srv === 'right');
+
+        var pickL = document.getElementById('pickServeLeftBtn');
+        var pickR = document.getElementById('pickServeRightBtn');
+        if (pickL && pickR) {
+          pickL.classList.toggle('serve-pick-btn-active', srv === 'left');
+          pickR.classList.toggle('serve-pick-btn-active', srv === 'right');
+        }
+
+        // Non-overlapping in-place DEUCE / SET POINT alert inside center header
+        var ruleEl = document.getElementById('ruleCaption');
+        var t = state.targetPoints;
+        var isDeuce = state.scoreLeft >= t - 1 && state.scoreRight >= t - 1 && state.scoreLeft === state.scoreRight;
+        var isSetPt = !state.setFinished && !isDeuce && (
+          (state.scoreLeft >= t - 1 && state.scoreLeft - state.scoreRight >= 1) ||
+          (state.scoreRight >= t - 1 && state.scoreRight - state.scoreLeft >= 1)
+        );
+        if (!state.setFinished && isDeuce) {
+          ruleEl.textContent = 'DEUCE · 1점 교대';
+          ruleEl.classList.add('rule-caption-alert');
+        } else if (isSetPt) {
+          ruleEl.textContent = 'SET POINT';
+          ruleEl.classList.add('rule-caption-alert');
+        } else {
+          ruleEl.textContent = 'SETS (' + state.targetPoints + '점)';
+          ruleEl.classList.remove('rule-caption-alert');
+        }
+
+        document.getElementById('cardPointLeft').classList.toggle('winner-highlight', Boolean(state.setFinished && state.setWinner === 'left'));
+        document.getElementById('cardPointRight').classList.toggle('winner-highlight', Boolean(state.setFinished && state.setWinner === 'right'));
+
+        var winBox = document.getElementById('setWinBox');
+        if (state.setFinished && state.setWinner) {
+          var mWin = (state.setWinner === 'left' ? state.setsLeft : state.setsRight) >= state.setsToWin;
+          document.getElementById('setWinTitle').textContent = mWin
+            ? '🏆 매치 승리! (' + state.setsLeft + ':' + state.setsRight + ')'
+            : '🎉 세트 승리! (' + state.scoreLeft + ':' + state.scoreRight + ')';
+          winBox.classList.remove('hidden');
+        } else {
+          winBox.classList.add('hidden');
+        }
+      }
+
+      function bindCard(cardId, upId, downId, handler) {
+        var card = document.getElementById(cardId);
+        var up = document.getElementById(upId);
+        var down = document.getElementById(downId);
+        var sy = null;
+        var didSwipe = false;
+
+        card.addEventListener('touchstart', function (e) {
+          if (e.touches && e.touches.length === 1) { sy = e.touches[0].clientY; didSwipe = false; }
+        }, false);
+
+        card.addEventListener('touchend', function (e) {
+          if (sy === null || !e.changedTouches || !e.changedTouches.length) return;
+          var dy = e.changedTouches[0].clientY - sy;
+          sy = null;
+          if (Math.abs(dy) > 35) { didSwipe = true; handler(dy < 0 ? 1 : -1); }
+        }, false);
+
+        up.addEventListener('click', function () {
+          if (didSwipe) { didSwipe = false; return; }
+          handler(1);
+        }, false);
+
+        down.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (didSwipe) { didSwipe = false; return; }
+          handler(-1);
+        }, false);
+      }
+
+      bindCard('cardPointLeft', 'pointLeftUp', 'pointLeftDown', function (d) { changePoint('left', d); });
+      bindCard('cardPointRight', 'pointRightUp', 'pointRightDown', function (d) { changePoint('right', d); });
+      bindCard('cardSetLeft', 'setLeftUp', 'setLeftDown', function (d) { changeSet('left', d); });
+      bindCard('cardSetRight', 'setRightUp', 'setRightDown', function (d) { changeSet('right', d); });
+
+      document.getElementById('serveLeftBadge').addEventListener('click', function () { selectServer('left', true); });
+      document.getElementById('serveRightBadge').addEventListener('click', function () { selectServer('right', true); });
+      document.getElementById('pickServeLeftBtn').addEventListener('click', function () { selectServer('left', false); });
+      document.getElementById('pickServeRightBtn').addEventListener('click', function () { selectServer('right', false); });
+      document.getElementById('tossServeBtn').addEventListener('click', tossRandomServer);
+
+      document.getElementById('fullscreenBtn').addEventListener('click', function () {
+        var de = document.documentElement;
+        var isFs = document.fullscreenElement || document.webkitFullscreenElement;
+        if (!isFs) {
+          if (de.requestFullscreen) de.requestFullscreen();
+          else if (de.webkitRequestFullscreen) de.webkitRequestFullscreen();
+          else alert('아이패드 Safari 공유(□↑) ➔ [홈 화면에 추가] 또는 [북마크 추가]로 전체화면 고정 실행이 가능합니다.');
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+      });
+
+      var controlsModal = document.getElementById('controlsModal');
+      document.getElementById('menuOpenBtn').addEventListener('click', function () { controlsModal.classList.remove('hidden'); });
+      document.getElementById('androLogoBtn').addEventListener('click', function () { controlsModal.classList.remove('hidden'); });
+      document.getElementById('controlsCloseBtn').addEventListener('click', function () { controlsModal.classList.add('hidden'); });
+      controlsModal.addEventListener('click', function (e) { if (e.target === controlsModal) controlsModal.classList.add('hidden'); });
+
+      document.getElementById('undoQuickBtn').addEventListener('click', undo);
+      document.getElementById('undoBtn').addEventListener('click', undo);
+
+      document.getElementById('modeToggleBtn').addEventListener('click', function () {
+        unlockAudio();
+        state.isHandicapSetup = !state.isHandicapSetup;
+        controlsModal.classList.add('hidden');
+        render();
+      });
+
+      document.getElementById('startMatchBtn').addEventListener('click', function () {
+        unlockAudio();
+        state.isHandicapSetup = false;
+        playFlip(true);
+        render();
+      });
+
+      document.getElementById('zeroHandicapBtn').addEventListener('click', function () {
+        unlockAudio();
+        saveHistory();
+        state.handicapLeft = 0;
+        state.handicapRight = 0;
+        state.scoreLeft = 0;
+        state.scoreRight = 0;
+        playFlip(false);
+        render();
+      });
+
+      document.getElementById('keepHandicapInput').addEventListener('change', function (e) {
+        state.keepHandicap = e.target.checked;
+      });
+
+      document.getElementById('serveSwapBtn').addEventListener('click', function () {
+        selectServer(currentServer() === 'left' ? 'right' : 'left', false);
+      });
+
+      document.getElementById('courtSwapBtn').addEventListener('click', function () {
+        swapCourtsNow();
+        controlsModal.classList.add('hidden');
+      });
+
+      document.getElementById('soundBtn').addEventListener('click', function (e) {
+        soundOn = !soundOn;
+        if (soundOn) unlockAudio();
+        e.currentTarget.textContent = soundOn ? '🔊 빵파레·효과음 ON' : '🔇 음소거';
+      });
+
+      document.getElementById('voiceBtn').addEventListener('click', function (e) {
+        voiceOn = !voiceOn;
+        e.currentTarget.textContent = voiceOn ? '🗣 음성심판 ON' : '🗣 음성심판 OFF';
+        if (voiceOn) speakScore('음성 심판 활성화');
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        unlockAudio();
+        saveHistory();
+        state.scoreLeft = 0;
+        state.scoreRight = 0;
+        state.setsLeft = 0;
+        state.setsRight = 0;
+        state.handicapLeft = 0;
+        state.handicapRight = 0;
+        state.setFinished = false;
+        state.setWinner = null;
+        state.isHandicapSetup = true;
+        controlsModal.classList.add('hidden');
+        playFlip(false);
+        render();
+      });
+
+      document.getElementById('nextSetSwapBtn').addEventListener('click', function () { beginNextSet(true); });
+      document.getElementById('nextSetKeepBtn').addEventListener('click', function () { beginNextSet(false); });
+      document.getElementById('replayFireworksBtn').addEventListener('click', function () {
+        if (state.setWinner) { launchWinnerFireworks(state.setWinner, 5); playFanfare(false); }
+      });
+
+      document.getElementById('testLeftFireworkBtn').addEventListener('click', function () {
+        unlockAudio();
+        controlsModal.classList.add('hidden');
+        launchWinnerFireworks('left', 5);
+        playFanfare(false);
+      });
+      document.getElementById('testRightFireworkBtn').addEventListener('click', function () {
+        unlockAudio();
+        controlsModal.classList.add('hidden');
+        launchWinnerFireworks('right', 5);
+        playFanfare(false);
+      });
+
+      // Dual-Engine Wireless Sync (SSE + Automatic XHR Poll Fallback)
+      var es = null;
+      var pollTimer = null;
+      var seenIds = {};
+      var pollSinceSec = Math.floor(Date.now() / 1000);
+      var syncUrl = safeGet('andro_sync_url', 'https://ntfy.sh');
+      var syncRoom = safeGet('andro_sync_room', 'andro-8426');
+
+      document.getElementById('serverUrlInput').value = syncUrl;
+      document.getElementById('roomCodeInput').value = syncRoom;
+
+      function makeNtfyTopic(room) {
+        return 'andro_tt_' + String(room || 'andro-8426').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      }
+
+      window.copySyncUrl = function (btn, txt) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            var old = btn.textContent;
+            btn.textContent = '✓ 복사됨';
+            setTimeout(function () { btn.textContent = old; }, 1200);
+          }).catch(function () {});
+        }
+      };
+
+      function refreshWebhooks() {
+        var u = (document.getElementById('serverUrlInput').value || 'https://ntfy.sh').trim().replace(/\/+$/, '');
+        var r = (document.getElementById('roomCodeInput').value || 'andro-8426').trim();
+        var box = document.getElementById('webhookBox');
+        if (!box) return;
+        var topic = makeNtfyTopic(r);
+        var rows = [
+          { label: '좌측 +1', color: '#9be000', url: u + '/' + topic + '/publish?message=LEFT_PLUS' },
+          { label: '우측 +1', color: '#38bdf8', url: u + '/' + topic + '/publish?message=RIGHT_PLUS' },
+          { label: '좌측 −1', color: '#fcd34d', url: u + '/' + topic + '/publish?message=LEFT_MINUS' },
+          { label: '우측 −1', color: '#fcd34d', url: u + '/' + topic + '/publish?message=RIGHT_MINUS' },
+          { label: '서브 교대', color: '#c4b5fd', url: u + '/' + topic + '/publish?message=SERVE_TOGGLE' }
+        ];
+        box.innerHTML = rows.map(function (it) {
+          return '<div style="overflow:hidden;padding:4px 0;border-bottom:1px solid #262732;">' +
+            '<button type="button" onclick="copySyncUrl(this,\'' + it.url + '\')" style="float:right;margin-left:6px;padding:3px 8px;border-radius:6px;border:none;background:#2e2f38;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">복사</button>' +
+            '<div style="word-break:break-all;"><strong style="color:' + it.color + ';">' + it.label + ':</strong> ' + it.url + '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      document.getElementById('syncOpenBtn').addEventListener('click', function () {
+        controlsModal.classList.add('hidden');
+        refreshWebhooks();
+        document.getElementById('syncModal').classList.remove('hidden');
+      });
+      document.getElementById('syncCloseBtn').addEventListener('click', function () {
+        document.getElementById('syncModal').classList.add('hidden');
+      });
+      document.getElementById('roomCodeInput').addEventListener('input', refreshWebhooks);
+      document.getElementById('serverUrlInput').addEventListener('input', refreshWebhooks);
+
+      document.getElementById('targetScoreSelect').addEventListener('change', function (e) {
+        var parts = e.target.value.split('-');
+        state.targetPoints = Number(parts[0]) || 11;
+        state.setsToWin = Number(parts[1]) || 3;
+        render();
+      });
+
+      function runActionString(actRaw, autoStart) {
+        var act = String(actRaw || '').trim().toUpperCase();
+        if (!act) return;
+        if (act === 'SERVE_LEFT') { selectServer('left', false); return; }
+        if (act === 'SERVE_RIGHT') { selectServer('right', false); return; }
+        if (act === 'SERVE_TOGGLE') { selectServer(currentServer() === 'left' ? 'right' : 'left', false); return; }
+        if (state.isHandicapSetup && autoStart !== false) state.isHandicapSetup = false;
+        if (act === 'LEFT_PLUS') changePoint('left', 1);
+        else if (act === 'LEFT_MINUS') changePoint('left', -1);
+        else if (act === 'RIGHT_PLUS') changePoint('right', 1);
+        else if (act === 'RIGHT_MINUS') changePoint('right', -1);
+        else if (act === 'NEXT_SET_SWAP') beginNextSet(true);
+        else if (act === 'UNDO') undo();
+      }
+
+      function handleNtfyEvent(obj) {
+        if (!obj || !obj.id) return;
+        if (seenIds[obj.id]) return;
+        seenIds[obj.id] = true;
+        if (obj.time && obj.time >= pollSinceSec) pollSinceSec = obj.time;
+        if (obj.event === 'message' && obj.message) {
+          try {
+            var parsed = JSON.parse(obj.message);
+            if (parsed && parsed.action) { runActionString(parsed.action, parsed.autoStart); return; }
+          } catch (e) {}
+          runActionString(obj.message, true);
+        }
+      }
+
+      function startXhrPolling(base, topic) {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(function () {
+          try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', base + '/' + topic + '/json?poll=1&since=' + pollSinceSec, true);
+            xhr.onreadystatechange = function () {
+              if (xhr.readyState === 4 && xhr.status === 200) {
+                document.getElementById('syncDot').className = 'dot dot-lime';
+                document.getElementById('syncStatusText').textContent = '🟢 실시간 연동됨 (' + syncRoom + ')';
+                var lines = (xhr.responseText || '').split('\n');
+                for (var l = 0; l < lines.length; l++) {
+                  var line = lines[l].trim();
+                  if (!line) continue;
+                  try { handleNtfyEvent(JSON.parse(line)); } catch (e) {}
+                }
+              }
+            };
+            xhr.send();
+          } catch (e) {}
+        }, 1200);
+      }
+
+      function disconnectSync() {
+        if (es) { try { es.close(); } catch (e) {} es = null; }
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        document.getElementById('syncDot').className = 'dot dot-gray';
+        document.getElementById('syncStatusText').textContent = '연결 해제됨';
+      }
+
+      function connectSync(url, room) {
+        disconnectSync();
+        var base = (url || 'https://ntfy.sh').trim().replace(/\/+$/, '');
+        if (!base) return;
+        syncUrl = base;
+        syncRoom = (room || 'andro-8426').trim();
+        safeSet('andro_sync_url', syncUrl);
+        safeSet('andro_sync_room', syncRoom);
+        pollSinceSec = Math.floor(Date.now() / 1000);
+
+        var topic = makeNtfyTopic(syncRoom);
+        document.getElementById('syncStatusText').textContent = '실시간 채널 연결 중...';
+
+        var sseConnected = false;
+        if (window.EventSource) {
+          try {
+            es = new EventSource(base + '/' + topic + '/sse');
+            es.onmessage = function (ev) {
+              try { handleNtfyEvent(JSON.parse(ev.data)); } catch (e) {}
+            };
+            es.onopen = function () {
+              sseConnected = true;
+              if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+              document.getElementById('syncDot').className = 'dot dot-lime';
+              document.getElementById('syncStatusText').textContent = '🟢 실시간 연동됨 (' + syncRoom + ')';
+            };
+            es.onerror = function () {
+              if (!pollTimer) startXhrPolling(base, topic);
+            };
+          } catch (e) {
+            startXhrPolling(base, topic);
+          }
+        } else {
+          startXhrPolling(base, topic);
+        }
+
+        setTimeout(function () {
+          if (!sseConnected && !pollTimer && safeGet('andro_sync_disabled', '0') !== '1') {
+            startXhrPolling(base, topic);
+          }
+        }, 3000);
+      }
+
+      document.getElementById('syncSaveConnectBtn').addEventListener('click', function () {
+        safeRemove('andro_sync_disabled');
+        connectSync(
+          document.getElementById('serverUrlInput').value,
+          document.getElementById('roomCodeInput').value
+        );
+      });
+
+      document.getElementById('syncDisconnectBtn').addEventListener('click', function () {
+        safeSet('andro_sync_disabled', '1');
+        disconnectSync();
+      });
+
+      resizeAll();
+      render();
+      setTimeout(resizeAll, 60);
+
+      if (safeGet('andro_sync_disabled', '0') !== '1') {
+        connectSync(syncUrl, syncRoom);
+      }
+
+      function keepAwake() {
+        try {
+          if (navigator.wakeLock && navigator.wakeLock.request) {
+            navigator.wakeLock.request('screen').catch(function () {});
+          }
+        } catch (e) {}
+      }
+      document.addEventListener('click', keepAwake, false);
+    })();
+  </script>
+</body>
+</html>
